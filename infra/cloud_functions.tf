@@ -189,7 +189,9 @@ resource "google_cloudfunctions2_function" "ingest_monthly" {
     # 546 MiB); 1 GiB for a ~1 min monthly run stays inside the free tier.
     available_memory      = "1Gi"
     available_cpu         = "1" # gen2 requires >= 0.583 vCPU above 512 MiB
-    timeout_seconds       = 540
+    # 30 min (the Cloud Scheduler HTTP maximum): a slow upstream API once
+    # pushed the run past 540 s and nothing was written (2026-12-03).
+    timeout_seconds       = 1800
     service_account_email = google_service_account.app.email
     environment_variables = {
       DB_BACKEND           = "bigquery"
