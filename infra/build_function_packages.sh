@@ -45,3 +45,6 @@ cp "$WRAPPERS/monthly_ingest_wrapper.py.tmpl" "$DIST/ingest_monthly/main.py"
 echo "Built $DIST/ingest_monthly (entry point: main, calling job_macro.run_ingest + job_market.run_ingest)"
 
 echo "Done. cloud_functions.tf zips infra/dist/<name> via archive_file."
+
+# Local runs leave bytecode in common/; keep packages content-stable.
+find "$DIST" -name __pycache__ -type d -prune -exec rm -rf {} +

@@ -402,12 +402,12 @@ Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app
 | Hike-probability layer ([`?layer=hike`](https://mp-commodities-corr.web.app/?layer=hike)) | Findings with FDR *q*-value |
 | --- | --- |
 | ![Hike-probability map](images/02-hike-probability-map.png) | ![Correlation panel](images/03-correlation-panel.png) |
-| Single-hue ramp: *P*(policy-rate hike in Nov 2026) per country from the random-forest classifier | *r*, partial *r*, *p*, Benjamini–Hochberg *q* across 940 tests, *R*², best-fit lag, Gemini interpretation |
+| Single-hue ramp: *P*(policy-rate hike in Dec 2026) per country from the random-forest classifier | *r*, partial *r*, *p*, Benjamini–Hochberg *q* across 940 tests, *R*², best-fit lag, Gemini interpretation |
 
 | Next-month rate-hike forecast | Live news feed (rules-first tagging) |
 | --- | --- |
 | ![Hike forecast](images/04-hike-forecast.png) | ![News feed](images/05-news-feed.png) |
-| US: 75% for Nov 2026, 6.6× the 11% base rate; out-of-sample ROC-AUC 0.83; permutation-importance drivers | Category toggle, sentiment/stance/subtype tags, *LLM* tag on Gemini-refined articles |
+| US: 76% for Dec 2026, 6.7× the 11% base rate; this run's walk-forward ROC-AUC 0.82; permutation-importance drivers | Category toggle, sentiment/stance/subtype tags, *LLM* tag on Gemini-refined articles |
 
 **Onboarding guide.** Four steps open on a first visit and from the **Guide** link in the masthead.
 
@@ -429,6 +429,7 @@ Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app
   - an invalid BigQuery `MERGE` for key-only bridge tables;
   - an out-of-memory monthly ingest (546 MiB of 512 MiB), resized to 1 GiB / 1 vCPU within the free tier;
   - a timezone error that made XLSX export fail.
+- **Upstream resilience.** On 2026-12-03 the World Bank API timed out, the monthly ingest hit its 540 s limit before any write, and the hike forecast stayed on October data. BIS policy rates are now written before the slower pulls, the six WDI requests run in parallel with bounded retries (a World Bank outage now costs about 2 min, not 18), and the function and scheduler deadlines are 30 min. The re-run took **53 s** and moved the forecast to December. Panel interpretations also fall back from Gemini Flash to Flash-Lite when Flash returns 503 (high demand).
 
 ---
 
