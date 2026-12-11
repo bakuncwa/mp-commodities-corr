@@ -60,6 +60,8 @@ resource "google_cloud_scheduler_job" "ingest_monthly" {
   region    = var.region
   schedule  = "0 6 3 * *" # 3rd of the month — gives upstream sources a couple days to publish the new month
   time_zone = "Etc/UTC"
+  # Default is 3 min; wait for the whole run so a failure shows in the job status.
+  attempt_deadline = "1800s"
 
   http_target {
     uri         = google_cloudfunctions2_function.ingest_monthly.url

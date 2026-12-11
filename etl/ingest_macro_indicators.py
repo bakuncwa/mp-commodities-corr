@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import pandas as pd
@@ -43,7 +44,14 @@ MIN_DAILY_DAY = 15  # a provisional month must have daily data through at least 
 COUNTRY_CODES = {c[0] for c in COUNTRIES}
 
 
-def _get_with_retry(url: str, params: dict | None = None, timeout: int = 60, retries: int = 3) -> requests.Response | None:
+# (connect, read) seconds. A slow upstream (World Bank timed out on 2026-12-03)
+# costs at most retries x read timeout per request, and WDI requests run in
+# parallel, so the monthly function stays well inside its timeout.
+HTTP_TIMEOUT = (10, 45)
+HTTP_RETRIES = 2
+
+
+def _get_with_retry(url: str, params: dict | None = None, timeout: tuple | int = HTTP_TIMEOUT, retries: int = HTTP_RETRIES) -> requests.Response | None:
     for attempt in range(1, retries + 1):
         try:
             return requests.get(url, params=params, timeout=timeout)
@@ -216,17 +224,35 @@ def run_ingest() -> dict:
         log.info("BIS %-12s %d countries, %d observations", indicator_id, df["country_code"].nunique(), len(df))
     covered = set(rates["country_code"]) if not rates.empty else set()
     skipped.append(("policy_rate", f"{len(COUNTRY_CODES - covered)} countries without a BIS series"))
+    cols = ["record_id", "date_key", "country_code", "indicator_id", "value", "value_change", "is_interpolated"]
 
-    # --- World Bank WDI (annual, forward-filled to monthly; one request per indicator) ---
-    for indicator_id, wdi_code in WDI_INDICATORS.items():
-        annual_df = fetch_wdi_all(wdi_code)
+    def _write(frames: list[pd.DataFrame]) -> None:
+        if not frames:
+            return
+        df = pd.concat(frames, ignore_index=True)
+        if "is_interpolated" not in df:
+            df["is_interpolated"] = False
+        df["is_interpolated"] = df["is_interpolated"].astype("boolean").fillna(False).astype(bool)
+        df["record_id"] = _record_ids(df)
+        store.upsert_df("fact_macro_indicator", df[cols], ["record_id"])
+
+    # Policy rates are what the forecast needs; store them before the slower,
+    # annual World Bank pulls so an upstream outage there cannot block them.
+    _write(all_rows)
+    log.info("BIS rows written")
+
+    # --- World Bank WDI (annual, forward-filled to monthly; one request per indicator, fetched concurrently) ---
+    with ThreadPoolExecutor(max_workers=len(WDI_INDICATORS)) as pool:
+        wdi = dict(zip(WDI_INDICATORS, pool.map(fetch_wdi_all, WDI_INDICATORS.values())))
+    later = []
+    for indicator_id, annual_df in wdi.items():
         if annual_df.empty:
             skipped.append((indicator_id, "ALL"))
             continue
         monthly_df = expand_annual_to_monthly(annual_df, now_month)
         monthly_df["indicator_id"] = indicator_id
         monthly_df["is_interpolated"] = True
-        all_rows.append(with_change(monthly_df, ["country_code"]))
+        later.append(with_change(monthly_df, ["country_code"]))
         log.info("WDI %-20s %d countries", indicator_id, annual_df["country_code"].nunique())
 
     # --- FRED (global, country_code=NULL) ---
@@ -238,15 +264,13 @@ def run_ingest() -> dict:
         fred_df["indicator_id"] = indicator_id
         fred_df["country_code"] = None
         fred_df = with_change(fred_df, [])
-        all_rows.append(fred_df)
+        later.append(fred_df)
         log.info("FRED %-20s %d observations", indicator_id, len(fred_df))
 
+    _write(later)
+    all_rows += later
     combined = pd.concat(all_rows, ignore_index=True) if all_rows else pd.DataFrame()
     if not combined.empty:
-        combined["is_interpolated"] = combined["is_interpolated"].astype("boolean").fillna(False).astype(bool)
-        combined["record_id"] = _record_ids(combined)
-        cols = ["record_id", "date_key", "country_code", "indicator_id", "value", "value_change", "is_interpolated"]
-        store.upsert_df("fact_macro_indicator", combined[cols], ["record_id"])
 
         # real_interest_rate = policy_rate - cpi_inflation, per country/month where both exist
         pivot = combined.pivot_table(index=["date_key", "country_code"], columns="indicator_id", values="value", aggfunc="first").reset_index()
@@ -257,8 +281,7 @@ def run_ingest() -> dict:
             real_df["is_interpolated"] = False
             real_df = with_change(real_df, ["country_code"])
             real_df["record_id"] = _record_ids(real_df)
-            cols2 = ["record_id", "date_key", "country_code", "indicator_id", "value", "value_change", "is_interpolated"]
-            store.upsert_df("fact_macro_indicator", real_df[cols2], ["record_id"])
+            store.upsert_df("fact_macro_indicator", real_df[cols], ["record_id"])
             log.info("Derived real_interest_rate for %d country/month rows", len(real_df))
 
     log.info("Ingested %d indicator rows across %d countries. Skipped: %s",
