@@ -27,7 +27,7 @@ A serverless GCP application that (i) ingests and tags monetary-policy and commo
 | Distributed (opt-in) | Apache Spark 3.5 (`groupBy().applyInPandas`) |
 | Storage | BigQuery star schema (prod) / DuckDB, same DDL and SQL (dev); GCS raw cache, 30-day lifecycle |
 | Serving | FastAPI on Cloud Run (main + separate export service: CSV/XLSX/PDF via `openpyxl`, `reportlab`) |
-| Frontend | Bootstrap 5.3 + Bootswatch Lux, Leaflet world map (all 218 economies; correlation or hike-probability layer), Firebase Hosting |
+| Frontend | Single static page, no CSS framework: flat light-paper layout in EB Garamond, native `<dialog>`/`<details>`, Leaflet world map (all 218 economies; correlation or hike-probability layer), Firebase Hosting |
 | IaC / CI | Terraform, Cloud Build, GitHub Actions |
 
 ---
@@ -341,7 +341,7 @@ Free-tier constraints honoured: 3 Scheduler jobs, 120 Cloud Build min/day, 10 GB
 | `GET /api/forecast` | None | Latest hike-probability run: per-country *P*(hike next month), walk-forward ROC-AUC, base rate, drivers |
 | `GET /api/export` | `scope`, `format` ∈ {csv, xlsx, pdf}, filters | File of the current filtered view (separate Cloud Run service) |
 
-A four-step guide opens on a first visit and from the **?** button in the navbar (`?guide=off` skips it). Frontend deep links: `?country=US&sector=semiconductors` opens a pair, `?layer=hike` opens the forecast map layer, and `?api=` overrides the backend.
+A four-step guide opens on a first visit and from the **Guide** link in the masthead (`?guide=off` skips it). Frontend deep links: `?country=US&sector=semiconductors` opens a pair, `?layer=hike` opens the forecast map layer, and `?api=` overrides the backend.
 
 All query values are allowlist-validated before reaching SQL. Empty states render "No results found." without exposing internals.
 
@@ -379,7 +379,7 @@ etl/        feeds.yaml, ingest_feeds.py, rule_tagger.py, extract_and_tag.py, ing
 analysis/   correlation_regression.py (batch + kernels + BH q-values), forecast.py (hike classifier), spark_job.py (opt-in Spark),
             interpret.py (LLM interpretation + cache), Dockerfile
 api/        main.py (FastAPI), export.py (CSV/XLSX/PDF service), Dockerfile, Dockerfile.export
-frontend/   index.html (Bootswatch Lux, Leaflet world map with correlation / hike layers, correlation panel, article feed)
+frontend/   index.html (Leaflet world map with correlation / hike layers, findings, forecast, article feed)
 images/     README demo screenshots (production data)
 infra/      Terraform (BigQuery, Functions, Cloud Run, Scheduler, Firebase, budget), Cloud Build
 notebooks/  01_etl_pipeline.ipynb (ingest, tagging, rules-vs-LLM agreement)
@@ -393,13 +393,13 @@ Production inference and tagging live in `.py` modules, because Cloud Functions 
 
 ## Demo
 
-Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app), taken 2026-11-11 against production data. Desktop views at 1440 px, the mobile view at a true 390 px viewport.
+Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app), taken 2026-12-11 against production data. Desktop views at 1440 px, the mobile view at a true 390 px viewport.
 
-**Dashboard: world correlation map and US/semiconductors panel** ([`?country=US&sector=semiconductors`](https://mp-commodities-corr.web.app/?country=US&sector=semiconductors)). Markers cover all 218 economies; colour is the sign of *r* for the active basis × target, and size is tagged-article volume.
+**Dashboard: world correlation map and US/semiconductors findings** ([`?country=US&sector=semiconductors`](https://mp-commodities-corr.web.app/?country=US&sector=semiconductors)). A flat, serif research sheet: a sticky section index (Map, Findings, Forecast, News) instead of cards, hairline rules between sections, and the selected pair's headline figures (partial *r*, *q*, hike probability) as paper clippings tucked under the map. Markers cover all 218 economies; colour is the sign of *r* for the active basis × target, and size is tagged-article volume.
 
 ![Dashboard overview](images/01-dashboard-overview.png)
 
-| Hike-probability layer ([`?layer=hike`](https://mp-commodities-corr.web.app/?layer=hike)) | Correlation panel with FDR *q*-value |
+| Hike-probability layer ([`?layer=hike`](https://mp-commodities-corr.web.app/?layer=hike)) | Findings with FDR *q*-value |
 | --- | --- |
 | ![Hike-probability map](images/02-hike-probability-map.png) | ![Correlation panel](images/03-correlation-panel.png) |
 | Single-hue ramp: *P*(policy-rate hike in Nov 2026) per country from the random-forest classifier | *r*, partial *r*, *p*, Benjamini–Hochberg *q* across 940 tests, *R*², best-fit lag, Gemini interpretation |
@@ -407,9 +407,9 @@ Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app
 | Next-month rate-hike forecast | Live news feed (rules-first tagging) |
 | --- | --- |
 | ![Hike forecast](images/04-hike-forecast.png) | ![News feed](images/05-news-feed.png) |
-| US: 75% for Nov 2026, 6.6× the 11% base rate; out-of-sample ROC-AUC 0.83; permutation-importance drivers | Category tabs, sentiment/stance/subtype badges, `LLM` badge on Gemini-refined articles |
+| US: 75% for Nov 2026, 6.6× the 11% base rate; out-of-sample ROC-AUC 0.83; permutation-importance drivers | Category toggle, sentiment/stance/subtype tags, *LLM* tag on Gemini-refined articles |
 
-**Onboarding guide.** Four steps open on a first visit and from the **?** button in the navbar.
+**Onboarding guide.** Four steps open on a first visit and from the **Guide** link in the masthead.
 
 ![Onboarding guide](images/07-onboarding-guide.png)
 
@@ -423,7 +423,7 @@ Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app
 - **NLP pipeline.** Restored a news feed that had stored **0 of 5,350** queued articles with a rules-first dictionary tagger plus batched Gemini refinement (20 articles/call, model fallback). Result: **6,977 articles tagged across 103 countries** (4,060 refined by Gemini, newest first) and **20× LLM throughput** (15 → 300 articles/day) within the same free quota. Rules agree with the LLM on 100% of categories and 90% of sector sets.
 - **Statistical inference.** Tests whether policy-rate changes predict sector valuations: H₀ of zero partial correlation for each of **940 specifications** (1,308 country × sector pairs, lags t to t+3, empirically selected macro control), with α = 0.05 and Benjamini–Hochberg FDR at *q* < 0.05 defined as named parameters in code and documented in the notebooks. Closed-form NumPy kernels are **3.6× faster** than Pingouin with 3.1e-15 parity, panel construction is **13× faster** (25.2 s → 1.9 s), and profiling then showed 72% of batch runtime in pandas overhead and 11% in the maths, which already runs in OpenBLAS (scikit-learn's forests in Cython/C++), so vectorizing control selection with NumPy masks, rather than adding C++ or GPU kernels, halved the batch again (9.2 s → 4.5 s, identical results). Benjamini–Hochberg FDR correction, now surfaced in the UI, shows only **52 of 940** specifications survive versus 249 at raw *p* < 0.05.
 - **Machine learning.** Benchmarked 10 algorithms (regularized regression, SVM, k-NN, random forest, gradient boosting, MLP, logistic regression, naive Bayes) under walk-forward validation, with Diebold–Mariano tests. Deployed a random-forest next-month rate-hike classifier for **57 countries**: out-of-sample **ROC-AUC 0.83 vs 0.63** for persistence. It uses publication-lag-aware features, and permutation-importance drivers are shown in the UI.
-- **Platform and delivery.** FastAPI on Cloud Run with TTL caching, Terraform IaC with **zero plan drift**, canary-tested deploys, and a Bootswatch Lux frontend on Firebase Hosting. The frontend has a world map plotting **all 218 economies** across every continent, a hike-probability layer, deep links (`?country=`, `?sector=`, `?layer=hike`), a four-step onboarding guide and CSV/XLSX/PDF export. Startup CPU boost, request-based CPU and a single-instance wake-up cut cold starts from 13–17 s to **9.5–11.2 s**. The whole system runs within GCP's Always Free tier.
+- **Platform and delivery.** FastAPI on Cloud Run with TTL caching, Terraform IaC with **zero plan drift**, canary-tested deploys, and a framework-free, serif research-sheet frontend on Firebase Hosting. The frontend has a world map plotting **all 218 economies** across every continent, a hike-probability layer, deep links (`?country=`, `?sector=`, `?layer=hike`), a four-step onboarding guide and CSV/XLSX/PDF export. Startup CPU boost, request-based CPU and a single-instance wake-up cut cold starts from 13–17 s to **9.5–11.2 s**. The whole system runs within GCP's Always Free tier.
 - **Production reliability.** Diagnosed and fixed four latent failures that surfaced on the first full production run:
   - a dependency incompatibility (pyarrow 26 requires NumPy 2) that broke BigQuery DataFrame I/O; rolled back within minutes, then pinned and redeployed via canary;
   - an invalid BigQuery `MERGE` for key-only bridge tables;
