@@ -33,6 +33,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("interpret")
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+# Tried when the primary is overloaded (503 "high demand", seen 2026-12-11),
+# matching the article tagger's fallback.
+GEMINI_FALLBACK_MODEL = os.environ.get("GEMINI_FALLBACK_MODEL", "gemini-flash-lite-latest")
 
 PROMPT_TEMPLATE = """You are writing a short, plain-language interpretation of one \
 statistical result for a public data dashboard. Use ONLY the numbers given below — \
@@ -79,11 +82,17 @@ def _call_gemini(prompt: str) -> str:
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not set — cannot generate a dynamic interpretation.")
     client = genai.Client(api_key=api_key, http_options={"timeout": GEMINI_TIMEOUT_MS})
-    try:
-        response = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
-    except Exception:
+    response, errors = None, []
+    for model in dict.fromkeys((GEMINI_MODEL, GEMINI_FALLBACK_MODEL)):
+        try:
+            response = client.models.generate_content(model=model, contents=prompt)
+            break
+        except Exception as e:
+            log.warning("Gemini %s failed: %s", model, str(e)[:300])
+            errors.append(e)
+    if response is None:
         _gemini_retry_at = time.monotonic() + FAILURE_COOLDOWN_S
-        raise
+        raise errors[-1]
     text = (response.text or "").strip()
     if not text:
         raise RuntimeError("Gemini returned an empty response.")

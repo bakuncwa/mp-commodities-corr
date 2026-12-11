@@ -524,7 +524,7 @@ async function fetchInterpretation() {
     p_value: currentResult.p_value, r_squared: currentResult.r_squared, lag: currentResult.lag,
   });
   if (currentResult.control) qs.append('control', currentResult.control);
-  try { currentInterpretation = await api(API_BASE, `/api/interpret?${qs}`, { signal: AbortSignal.timeout(10000) }); } catch (e) { currentInterpretation = null; }
+  try { currentInterpretation = await api(API_BASE, `/api/interpret?${qs}`, { signal: AbortSignal.timeout(20000) }); } catch (e) { currentInterpretation = null; }
 }
 
 // Country-tagged articles first; when a country has none yet, fall back to the
