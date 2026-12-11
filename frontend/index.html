@@ -4,144 +4,277 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>mp-commodities-corr</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a1a1a'/%3E%3Ctext x='32' y='47' font-family='Helvetica,Arial,sans-serif' font-size='44' font-weight='700' text-anchor='middle' fill='%23ffffff'%3E%24%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/lux/bootstrap.min.css">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161616'/%3E%3Ctext x='32' y='48' font-family='Garamond,Georgia,serif' font-size='46' text-anchor='middle' fill='%23f4f3ef'%3E%24%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-  /* Bootswatch Lux supplies the chrome. The two data colours below encode the
-     sign of r everywhere (map, chips, ledger); rust/teal is CVD-safe
-     (ΔE 8.3 deutan / 18.2 normal), unlike Lux's red/green success/danger pair. */
-  :root{ --pos:#954f12; --neg:#0c7a5a; --muted:#919aa1; }
-  body{ background:#f7f7f9; }
+  /* Flat, light, serif-only research sheet (EB Garamond, as on gy-almirol.web.app).
+     Sections are separated by hairline rules, not cards. The two data colours
+     encode the sign of r everywhere (map, figures, links); rust/teal is CVD-safe
+     (ΔE 8.3 deutan / 18.2 normal). */
+  :root{
+    --paper:#f4f3ef; --sheet:#fbfaf7; --ink:#161616; --dim:#5f6265; --faint:#8b8e90;
+    --line:#d8d6d0; --line-2:#b9b7b1;
+    --pos:#954f12; --neg:#0c7a5a; --none:#a3a6a8;
+    --serif:'EB Garamond', Garamond, 'Times New Roman', Georgia, serif;
+    --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .28  0 0 0 0 .24  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+    color-scheme:light;
+  }
+  *,*::before,*::after{ box-sizing:border-box; }
+  html{ scroll-behavior:smooth; scroll-padding-top:3.5rem; }
+  body{ margin:0; background:var(--paper) var(--grain); color:var(--ink); font:17px/1.55 var(--serif); font-variant-numeric:lining-nums; -webkit-font-smoothing:antialiased; }
+  h1,h2,h3{ font-weight:500; margin:0; line-height:1.15; }
+  p{ margin:0 0 .75rem; }
+  a{ color:inherit; text-decoration-color:var(--line-2); text-underline-offset:.18em; }
+  a:hover{ text-decoration-color:var(--ink); }
+  button,select,input{ font:inherit; color:inherit; }
   .pos{ color:var(--pos)!important; } .neg{ color:var(--neg)!important; }
-  .dot{ display:inline-block; width:.6rem; height:.6rem; border-radius:50%; margin-right:.35rem; vertical-align:middle; }
-  .dot.pos{ background:var(--pos); } .dot.neg{ background:var(--neg); } .dot.none{ background:var(--muted); }
-  #map{ height:min(52vh,460px); width:100%; background:#f2f2f2; }
-  /* Greyscale basemap so only the data markers carry colour (Lux is monochrome). */
-  .leaflet-tile-pane{ filter:grayscale(1) contrast(.85) brightness(1.08); }
-  .card{ border:0; box-shadow:0 1px 3px rgba(0,0,0,.06); }
-  .card-header{ background:#fff; }
-  .stat{ font-variant-numeric:tabular-nums; font-weight:600; }
-  .lag-bars{ display:flex; gap:.5rem; align-items:flex-end; height:72px; }
-  .lag-bars .bar{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:.35rem; }
-  .lag-bars .fill{ width:100%; background:#e9ecef; border-radius:.15rem .15rem 0 0; transition:height .3s ease; }
-  .lag-bars .best .fill{ background:var(--bs-primary); }
-  .lag-bars small{ font-size:.7rem; letter-spacing:.05em; }
-  .pair-chip .badge{ font-variant-numeric:tabular-nums; }
-  .prob-track{ position:relative; height:.6rem; background:#e9ecef; border-radius:.3rem; }
-  .prob-fill{ position:absolute; inset:0 auto 0 0; background:var(--pos); border-radius:.3rem; }
-  .prob-base{ position:absolute; top:-.25rem; bottom:-.25rem; width:2px; background:#1a1a1a; }
-  .driver-row{ display:grid; grid-template-columns:minmax(0,1fr) 40%; gap:.75rem; align-items:center; font-size:.8rem; }
-  .driver-bar{ height:.45rem; background:#c9bfae; border-radius:.2rem; }
-  .section-title{ font-size:.9rem; font-weight:600; }
-  .guide-btn{ width:1.9rem; height:1.9rem; padding:0; border-radius:50%; font-weight:700; letter-spacing:0; }
-  #guide-body p{ line-height:1.6; }
-  #guide-body ul{ padding-left:1.1rem; margin-bottom:0; }
-  .feed-list{ max-height:560px; overflow-y:auto; }
-  .feed-list .list-group-item a{ color:inherit; text-decoration:none; }
-  .feed-list .list-group-item a:hover{ text-decoration:underline; }
-  .interpret p{ font-size:.875rem; line-height:1.65; }
-  @media (min-width:1200px){ .sticky-panel{ position:sticky; top:1rem; } }
-  .navbar-brand{ white-space:normal; }
-  .toolbar > select, .toolbar > input{ flex:1 1 9rem; min-width:0; }
-  .pair-chip{ white-space:normal; text-align:left; }
-  @media (max-width:575.98px){ .navbar-brand{ font-size:1rem; letter-spacing:.08em; } }
+  .dim{ color:var(--dim); } .faint{ color:var(--faint); }
+  .small{ font-size:.875rem; }
+  .num{ font-variant-numeric:lining-nums tabular-nums; }
+  .hidden{ display:none!important; }
+  .dot{ display:inline-block; width:.55rem; height:.55rem; border-radius:50%; margin-right:.35rem; vertical-align:.05em; }
+  .dot.pos{ background:var(--pos); } .dot.neg{ background:var(--neg); } .dot.none{ background:var(--none); }
+
+  .wrap{ max-width:1280px; margin:0 auto; padding:0 1rem; }
+  @media (min-width:768px){ .wrap{ padding:0 2rem; } }
+
+  /* Masthead: title, dateline, status */
+  .masthead{ padding-top:1.75rem; padding-bottom:1rem; display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:.5rem 1.5rem; }
+  .masthead h1{ font-size:clamp(1.7rem, 4vw, 2.4rem); font-style:italic; letter-spacing:-.01em; }
+  .masthead .meta{ font-size:.9rem; color:var(--dim); display:flex; align-items:center; gap:1rem; }
+  .guide-link{ background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; text-decoration-color:var(--line-2); text-underline-offset:.18em; }
+  .guide-link:hover{ text-decoration-color:var(--ink); }
+
+  /* Top-down section index, sticky */
+  .index{ position:sticky; top:0; z-index:1100; background:color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter:blur(6px); border-top:1px solid var(--ink); border-bottom:1px solid var(--line); }
+  .index ol{ list-style:none; margin:0 auto; padding-top:.55rem; padding-bottom:.55rem; display:flex; gap:1.6rem; overflow-x:auto; scrollbar-width:none; }
+  .index a{ text-decoration:none; color:var(--dim); white-space:nowrap; font-size:.95rem; }
+  .index a .n{ color:var(--faint); margin-right:.3rem; font-size:.8rem; }
+  .index a.on, .index a:hover{ color:var(--ink); }
+  .index a.on{ text-decoration:underline; text-decoration-color:var(--ink); text-underline-offset:.35em; }
+
+  .banner{ border-bottom:1px solid var(--line); padding-top:.6rem; padding-bottom:.6rem; color:var(--pos); font-size:.9rem; }
+
+  section{ padding:1.6rem 0 .5rem; }
+  .sec-head{ display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.4rem 1rem; margin-bottom:.9rem; }
+  .sec-head h2{ font-size:1.5rem; }
+  .rule{ border:0; border-top:1px solid var(--line); margin:1.4rem 0; }
+
+  /* Text toggles: the active option is ink and underlined, others dim. */
+  .toggle{ display:inline-flex; gap:.9rem; flex-wrap:wrap; }
+  .toggle button{ background:none; border:0; padding:0; cursor:pointer; color:var(--dim); }
+  .toggle button[aria-pressed="true"]{ color:var(--ink); text-decoration:underline; text-underline-offset:.3em; }
+  .toggle button:hover{ color:var(--ink); }
+  .toggle-sep{ color:var(--line-2); }
+
+  /* Filters: underline only */
+  .filters{ display:flex; flex-wrap:wrap; gap:.6rem 1.4rem; align-items:baseline; margin-bottom:.9rem; }
+  .filters label{ font-size:.85rem; color:var(--faint); margin-right:.35rem; }
+  .field{ display:inline-flex; align-items:baseline; flex:1 1 10rem; min-width:0; }
+  .field select, .field input{ flex:1; min-width:0; background:transparent; border:0; border-bottom:1px solid var(--line-2); padding:.1rem 0; border-radius:0; appearance:none; -webkit-appearance:none; }
+  .field select{ background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%235f6265'/></svg>") right .1rem center no-repeat; padding-right:1rem; cursor:pointer; }
+  .field select:focus, .field input:focus{ outline:none; border-bottom-color:var(--ink); }
+
+  /* Map, with clippings tucked beneath its lower edge */
+  .map-frame{ position:relative; z-index:2; border-top:1px solid var(--ink); border-bottom:1px solid var(--ink); box-shadow:0 10px 14px -12px rgba(0,0,0,.35); }
+  #map{ height:min(56vh,500px); width:100%; background:#ecebe6; }
+  .leaflet-tile-pane{ filter:grayscale(1) sepia(.12) contrast(.82) brightness(1.1); }
+  .leaflet-container{ font-family:var(--serif); }
+  .leaflet-tooltip{ font:14px/1.4 var(--serif); border-radius:0; border:1px solid var(--line-2); box-shadow:none; background:var(--sheet); }
+  .leaflet-bar{ border:1px solid var(--line-2)!important; box-shadow:none!important; border-radius:0!important; }
+  .leaflet-bar a{ border-radius:0!important; background:var(--sheet); color:var(--ink); }
+  .leaflet-control-attribution{ background:rgba(251,250,247,.8)!important; font-size:11px; }
+
+  .clippings{ position:relative; z-index:1; display:grid; grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr)); gap:1rem 1.6rem; margin:-1.3rem .5rem 0; padding:0 .25rem; }
+  .clip{ filter:drop-shadow(0 1px 1px rgba(0,0,0,.12)) drop-shadow(0 4px 6px rgba(0,0,0,.08)); transform:rotate(var(--rot, 0deg)); }
+  .clip > div{ background:var(--sheet) var(--grain); padding:1.9rem 1rem 1.2rem;
+    /* scissor-cut lower edge; the straight top edge sits under the map */
+    clip-path:polygon(0 0,100% 0,100% 92%,96% 96%,91% 93%,85% 98%,79% 94%,72% 97%,66% 93%,59% 98%,52% 95%,46% 99%,39% 94%,32% 97%,25% 93%,18% 98%,11% 94%,5% 97%,0 93%); }
+  .clip .k{ font-size:.85rem; color:var(--dim); font-style:italic; }
+  .clip .v{ font-size:2rem; line-height:1.1; margin:.15rem 0; font-variant-numeric:lining-nums tabular-nums; }
+  .clip .s{ font-size:.85rem; color:var(--dim); }
+
+  .legend{ font-size:.9rem; color:var(--dim); margin-top:1.1rem; display:flex; flex-wrap:wrap; gap:.25rem 1rem; }
+  .featured{ margin-top:.6rem; font-size:.95rem; line-height:1.9; }
+  .featured .lead{ color:var(--faint); margin-right:.4rem; }
+  .featured button{ background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; text-decoration-color:var(--line-2); text-underline-offset:.2em; }
+  .featured button:hover{ text-decoration-color:var(--ink); }
+  .featured button.on{ text-decoration-color:var(--ink); font-weight:600; }
+  .featured .sep{ color:var(--line-2); margin:0 .45rem; }
+
+  /* Two-column reading layout on wide screens */
+  .columns{ display:grid; grid-template-columns:1fr; gap:0 3rem; }
+  @media (min-width:1100px){ .columns{ grid-template-columns:minmax(0,7fr) minmax(0,5fr); } .columns > .side{ border-left:1px solid var(--line); padding-left:3rem; } }
+
+  /* Findings */
+  .spec{ color:var(--dim); font-size:.95rem; }
+  .verdict{ font-style:italic; }
+  .controls{ display:flex; flex-wrap:wrap; gap:.4rem 1.6rem; margin:.8rem 0 1rem; font-size:.95rem; }
+  table.figures{ width:100%; border-collapse:collapse; }
+  table.figures td{ padding:.4rem 0; border-bottom:1px solid var(--line); vertical-align:baseline; }
+  table.figures tr:first-child td{ border-top:1px solid var(--ink); }
+  table.figures tr:last-child td{ border-bottom:1px solid var(--ink); }
+  table.figures td:last-child{ text-align:right; font-variant-numeric:lining-nums tabular-nums; }
+  .lag-bars{ display:flex; gap:.6rem; align-items:flex-end; height:76px; max-width:22rem; }
+  .lag-bars .bar{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:.3rem; }
+  .lag-bars .fill{ width:100%; background:var(--line); }
+  .lag-bars .best .fill{ background:var(--ink); }
+  .lag-bars small{ font-size:.8rem; color:var(--faint); }
+  .lag-bars .best small{ color:var(--ink); }
+  .interpret{ margin-top:1.3rem; padding-left:1rem; border-left:2px solid var(--ink); }
+  .interpret p{ line-height:1.6; }
+  .menu{ position:relative; font-size:.95rem; }
+  .menu summary{ list-style:none; cursor:pointer; text-decoration:underline; text-decoration-color:var(--line-2); text-underline-offset:.2em; }
+  .menu summary::-webkit-details-marker{ display:none; }
+  .menu[aria-disabled="true"] summary{ color:var(--faint); pointer-events:none; text-decoration:none; }
+  .menu .items{ position:absolute; right:0; top:1.8rem; z-index:1200; background:var(--sheet); border:1px solid var(--line-2); padding:.3rem 0; min-width:6rem; }
+  .menu .items button{ display:block; width:100%; text-align:left; background:none; border:0; padding:.25rem .9rem; cursor:pointer; }
+  .menu .items button:hover{ background:var(--paper); }
+
+  /* Forecast */
+  .prob-head{ display:flex; justify-content:space-between; align-items:baseline; gap:1rem; }
+  .prob-head .big{ font-size:2.4rem; line-height:1; }
+  .prob-track{ position:relative; height:.4rem; background:var(--line); margin:.7rem 0 .4rem; }
+  .prob-fill{ position:absolute; inset:0 auto 0 0; background:var(--pos); }
+  .prob-base{ position:absolute; top:-.35rem; bottom:-.35rem; width:1.5px; background:var(--ink); }
+  .drivers{ margin-top:1rem; }
+  .driver-row{ display:grid; grid-template-columns:minmax(0,1fr) 40%; gap:.9rem; align-items:center; font-size:.95rem; padding:.2rem 0; }
+  .driver-bar{ height:.35rem; background:#b39f86; }
+
+  /* News: a plain list, like a notes app */
+  .feed-list{ max-height:900px; overflow-y:auto; border-top:1px solid var(--ink); }
+  .item{ padding:.75rem 0; border-bottom:1px solid var(--line); }
+  .item a{ text-decoration:none; font-size:1.02rem; line-height:1.35; }
+  .item a:hover{ text-decoration:underline; }
+  .item .meta{ font-size:.85rem; color:var(--dim); margin-top:.2rem; }
+  .item .meta i{ color:var(--ink); }
+  .tag-llm{ font-style:italic; color:var(--ink); }
+
+  footer{ margin-top:2.5rem; padding-bottom:2rem; font-size:.85rem; color:var(--faint); }
+
+  /* Guide dialog */
+  dialog#guide{ width:min(34rem, calc(100vw - 2rem)); border:1px solid var(--ink); padding:0; background:var(--sheet) var(--grain); color:var(--ink); box-shadow:6px 7px 0 rgba(0,0,0,.08); }
+  dialog#guide::backdrop{ background:rgba(244,243,239,.75); backdrop-filter:blur(2px); }
+  .g-head{ display:flex; justify-content:space-between; align-items:baseline; padding:1.2rem 1.4rem .6rem; border-bottom:1px solid var(--line); }
+  .g-head h3{ font-size:1.4rem; font-style:italic; }
+  .g-close{ background:none; border:0; font-size:1.5rem; line-height:1; cursor:pointer; color:var(--dim); }
+  #guide-body{ padding:1rem 1.4rem .4rem; }
+  #guide-body p, #guide-body li{ line-height:1.6; }
+  #guide-body ul{ padding-left:1.1rem; margin:0 0 .75rem; }
+  .g-foot{ display:flex; justify-content:space-between; align-items:center; padding:.8rem 1.4rem 1.1rem; border-top:1px solid var(--line); }
+  .g-foot .btns{ display:flex; gap:1.2rem; }
+  .g-foot button{ background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; text-underline-offset:.2em; }
+  .g-foot button:disabled{ color:var(--faint); text-decoration:none; cursor:default; }
+  .g-foot #guide-next{ font-weight:600; }
+
+  @media (max-width:575.98px){
+    body{ font-size:16px; }
+    #map{ height:270px; }
+    .clippings{ grid-template-columns:1fr 1fr; gap:.8rem; margin:-1rem .2rem 0; }
+    .clip .v{ font-size:1.6rem; }
+    .clip:nth-child(3){ grid-column:1 / -1; }
+    .index ol{ gap:1.1rem; }
+  }
 </style>
 </head>
 <body>
 
-<h1 class="visually-hidden">mp-commodities-corr: a world map of monetary policy activity and rate-to-valuation correlations by country, filterable by commodity sector, with a correlation panel and live-tagged monetary policy and commodity stock articles</h1>
-
-<nav class="navbar navbar-expand-lg bg-primary" data-bs-theme="dark">
-  <div class="container-fluid px-3 px-md-4 flex-wrap gap-1">
-    <span class="navbar-brand">Monetary Policy × Commodities</span>
-    <div class="d-flex align-items-center gap-3">
-      <span class="navbar-text small" id="status"><span class="dot none"></span>connecting…</span>
-      <button type="button" class="btn btn-sm btn-outline-light guide-btn" id="guide-open" aria-label="How to read this dashboard" title="How to read this dashboard">?</button>
-    </div>
+<header class="wrap masthead">
+  <div>
+    <h1>Monetary Policy &amp; Commodities</h1>
+    <div class="dim" style="margin-top:.3rem">Policy-rate changes against metal and semiconductor valuations, 218 economies</div>
   </div>
+  <div class="meta">
+    <span id="status"><span class="dot none"></span>connecting…</span>
+    <button type="button" class="guide-link" id="guide-open" aria-label="How to read this dashboard">Guide</button>
+  </div>
+</header>
+
+<nav class="index" aria-label="Sections">
+  <ol class="wrap">
+    <li><a href="#sec-map" class="on"><span class="n">I</span>Map</a></li>
+    <li><a href="#sec-findings"><span class="n">II</span>Findings</a></li>
+    <li><a href="#sec-forecast"><span class="n">III</span>Forecast</a></li>
+    <li><a href="#sec-news"><span class="n">IV</span>News</a></li>
+  </ol>
 </nav>
-<div id="api-banner" class="alert alert-warning rounded-0 mb-0 d-none small"></div>
+<div id="api-banner" class="wrap banner hidden"></div>
 
-<div class="modal fade" id="guide" tabindex="-1" aria-labelledby="guide-title" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="guide-title"></h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+<main class="wrap">
+  <section id="sec-map" style="padding-top:1.2rem">
+    <div class="filters">
+      <div class="toggle" role="group" aria-label="Map layer">
+        <button type="button" data-layer="correlation" aria-pressed="true">Correlation</button>
+        <button type="button" data-layer="hike" aria-pressed="false">Hike probability</button>
       </div>
-      <div class="modal-body small" id="guide-body"></div>
-      <div class="modal-footer justify-content-between">
-        <span class="small text-muted" id="guide-step"></span>
-        <div class="d-flex gap-2">
-          <button type="button" class="btn btn-sm btn-outline-primary" id="guide-back">Back</button>
-          <button type="button" class="btn btn-sm btn-primary" id="guide-next">Next</button>
-        </div>
-      </div>
+      <span class="field"><label for="sector-select">Sector</label><select id="sector-select"></select></span>
+      <span class="field"><label for="country-select">Country</label><select id="country-select"></select></span>
+      <span class="field"><label for="start-date">From</label><input type="date" id="start-date" value="2016-01-01"></span>
+      <span class="field"><label for="end-date">To</label><input type="date" id="end-date"></span>
     </div>
-  </div>
-</div>
+    <div class="map-frame">
+      <div id="map" role="img" aria-label="World map: one marker per economy, sized by tagged-article volume and coloured by the sign of the rate-to-valuation correlation for the selected sector"></div>
+    </div>
+    <div class="clippings" id="clips" aria-live="polite"></div>
+    <div class="legend" id="legend"></div>
+    <div class="featured" id="featured"></div>
+  </section>
 
-<main class="container-fluid px-3 px-md-4 py-4">
-  <div class="row g-4">
-    <div class="col-xl-7">
-      <div class="card">
-        <div class="card-header d-flex flex-wrap gap-2 align-items-center toolbar">
-          <div class="btn-group btn-group-sm" role="group" aria-label="Map layer">
-            <button class="btn btn-primary" data-layer="correlation">Correlation</button>
-            <button class="btn btn-outline-primary" data-layer="hike">Hike probability</button>
-          </div>
-          <div class="w-100"></div>
-          <label for="sector-select" class="visually-hidden">Commodity sector</label>
-          <select id="sector-select" class="form-select form-select-sm"></select>
-          <label for="country-select" class="visually-hidden">Country</label>
-          <select id="country-select" class="form-select form-select-sm"></select>
-          <label for="start-date" class="visually-hidden">Start date</label>
-          <input type="date" id="start-date" class="form-control form-control-sm" value="2016-01-01">
-          <label for="end-date" class="visually-hidden">End date</label>
-          <input type="date" id="end-date" class="form-control form-control-sm">
-        </div>
-        <div id="map" role="img" aria-label="World map: one marker per country, sized by tagged-article volume and coloured by the sign of the rate-to-valuation correlation for the selected sector"></div>
-        <div class="card-body">
-          <div class="small text-muted mb-2" id="legend"></div>
-          <div class="d-flex flex-wrap gap-2" id="featured"></div>
-        </div>
-      </div>
+  <hr class="rule">
 
-      <div class="card mt-4">
-        <div class="card-header">
-          <ul class="nav nav-tabs card-header-tabs" role="tablist">
-            <li class="nav-item" role="presentation">
-              <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-policy" type="button" role="tab">Monetary policy <span class="badge bg-light text-dark ms-1" id="count-policy">0</span></button>
-            </li>
-            <li class="nav-item" role="presentation">
-              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-stocks" type="button" role="tab">Commodity stocks <span class="badge bg-light text-dark ms-1" id="count-stocks">0</span></button>
-            </li>
-          </ul>
-        </div>
-        <div class="tab-content">
-          <div class="tab-pane fade show active" id="tab-policy" role="tabpanel">
-            <p class="small text-muted px-3 pt-3 mb-0">Central-bank decisions, rate policy, regulation, export and capital controls.</p>
-            <div class="list-group list-group-flush feed-list" id="feed-policy"></div>
-          </div>
-          <div class="tab-pane fade" id="tab-stocks" role="tabpanel">
-            <p class="small text-muted px-3 pt-3 mb-0">Sector and company market performance, atomized per commodity.</p>
-            <div class="list-group list-group-flush feed-list" id="feed-stocks"></div>
-          </div>
-        </div>
-        <div class="card-footer small text-muted" id="feed-scope">&nbsp;</div>
-      </div>
+  <div class="columns">
+    <div>
+      <section id="sec-findings" style="padding-top:0">
+        <div id="panel"><p class="dim">Loading…</p></div>
+      </section>
+      <hr class="rule">
+      <section id="sec-forecast" style="padding-top:0">
+        <div id="forecast-body"></div>
+      </section>
     </div>
 
-    <div class="col-xl-5">
-      <div class="card sticky-panel">
-        <div class="card-body" id="panel"><p class="text-muted my-5 text-center">Loading…</p></div>
-      </div>
-    </div>
+    <aside class="side">
+      <section id="sec-news" style="padding-top:0">
+        <div class="sec-head">
+          <h2>News</h2>
+          <div class="toggle" role="group" aria-label="Article category">
+            <button type="button" data-feed="policy" aria-pressed="true">Monetary policy <span class="faint num" id="count-policy">0</span></button>
+            <button type="button" data-feed="stocks" aria-pressed="false">Commodity stocks <span class="faint num" id="count-stocks">0</span></button>
+          </div>
+        </div>
+        <p class="small dim" id="feed-desc">Central-bank decisions, rate policy, regulation, export and capital controls.</p>
+        <div class="feed-list" id="feed-policy"></div>
+        <div class="feed-list hidden" id="feed-stocks"></div>
+        <p class="small faint" style="margin-top:.6rem" id="feed-scope">&nbsp;</p>
+      </section>
+    </aside>
   </div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<footer class="wrap">
+  <hr class="rule" style="margin:0 0 1rem">
+  Sources: BIS, World Bank, FRED, Yahoo Finance and public RSS. Basemap © OpenStreetMap contributors.
+  <a href="https://github.com/bakuncwa/mp-commodities-corr" target="_blank" rel="noopener">Code</a>
+</footer>
+
+<dialog id="guide" aria-labelledby="guide-title">
+  <div class="g-head">
+    <h3 id="guide-title"></h3>
+    <button type="button" class="g-close" id="guide-close" aria-label="Close">×</button>
+  </div>
+  <div id="guide-body"></div>
+  <div class="g-foot">
+    <span class="small dim" id="guide-step"></span>
+    <div class="btns">
+      <button type="button" id="guide-back">Back</button>
+      <button type="button" id="guide-next">Next</button>
+    </div>
+  </div>
+</dialog>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // Defaults by hostname: this same file is served locally (http.server) and by
@@ -151,7 +284,7 @@ const IS_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const API_BASE = params.get('api') || (IS_LOCAL ? 'http://localhost:8000' : 'https://mp-commodities-api-158129178835.us-central1.run.app');
 const EXPORT_BASE = params.get('export_api') || (IS_LOCAL ? 'http://localhost:8001' : 'https://mp-commodities-export-158129178835.us-central1.run.app');
 
-const POS = '#954f12', NEG = '#0c7a5a', NONE = '#919aa1';
+const POS = '#954f12', NEG = '#0c7a5a', NONE = '#a3a6a8';
 
 let pairs = [];            // /api/pairs: [{country, sector, featured, r: {"basis|target": {r, p}}}]
 let sectors = [];          // /api/sectors
@@ -165,12 +298,17 @@ let currentResult = null;
 let currentInterpretation = null;
 let currentArticles = [];
 let feedScope = '';
+let feedTab = 'policy';
 let forecast = {};         // /api/forecast: {cv_roc_auc, base_rate, drivers, target_month, countries: {cc: {p, as_of, target}}}
 let mapLayer = params.get('layer') === 'hike' ? 'hike' : 'correlation';  // ?layer=hike deep-links the forecast view
 const INDICATOR_LABEL = {
   policy_rate: 'Own policy-rate changes', cpi_inflation: 'CPI inflation', unemployment_rate: 'Unemployment',
   reer: 'Real effective exchange rate', fed_funds_rate_global: 'US Fed funds rate',
   usd_index: 'US dollar index', treasury_yield_10y: 'US 10-year yield',
+};
+const FEED_DESC = {
+  policy: 'Central-bank decisions, rate policy, regulation, export and capital controls.',
+  stocks: 'Sector and company market performance, atomized per commodity.',
 };
 
 document.getElementById('end-date').value = new Date().toISOString().slice(0, 10);
@@ -188,10 +326,11 @@ const markerLayer = L.layerGroup().addTo(map);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sectorName = id => (sectors.find(s => s.sector_id === id) || {}).sector_name || id;
 const countryName = cc => (geo[cc] || {}).name || cc;
-const fmtR = r => `${r >= 0 ? '+' : ''}${r.toFixed(2)}`;
+const fmtR = r => `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(2)}`;
 const specKey = () => `${rateBasis}|${target}`;
 const fmtMonth = ym => ym ? new Date(`${ym}-01T00:00:00Z`).toLocaleString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
 const pct = x => `${Math.round(x * 100)}%`;
+const press = (sel, isOn) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(isOn(b))));
 // Single-hue sequential ramp (light -> rust) for probabilities: lightness carries the value.
 function probColor(p) {
   const a = [243, 233, 223], b = [149, 79, 18];
@@ -211,7 +350,7 @@ async function api(base, path, options) {
 function showApiBanner(msg) {
   const b = document.getElementById('api-banner');
   b.textContent = msg;
-  b.classList.toggle('d-none', !msg);
+  b.classList.toggle('hidden', !msg);
 }
 
 async function init() {
@@ -221,7 +360,7 @@ async function init() {
     // start their own (~15 s) instance, with its own empty cache.
     const waking = setTimeout(() => {
       document.getElementById('status').innerHTML = '<span class="dot none"></span>waking the server…';
-      document.getElementById('panel').innerHTML = '<p class="text-muted my-5 text-center">Waking the server. This takes about 15 seconds after a quiet period.</p>';
+      document.getElementById('panel').innerHTML = '<p class="dim">Waking the server. This takes about 15 seconds after a quiet period.</p>';
     }, 1500);
     await api(API_BASE, '/health').finally(() => clearTimeout(waking));
     [pairs, sectors, geoList, countries] = await Promise.all([
@@ -230,17 +369,16 @@ async function init() {
   } catch (e) {
     showApiBanner(`Can't reach the API at ${API_BASE} (${e.message}).` + (IS_LOCAL ? ' Start it with: make api' : ' The Cloud Run service may be cold-starting. Reload in a few seconds.'));
     document.getElementById('status').innerHTML = '<span class="dot pos"></span>offline';
-    document.getElementById('panel').innerHTML = '<p class="text-muted my-5 text-center">API unavailable.</p>';
+    document.getElementById('panel').innerHTML = '<p class="dim">API unavailable.</p>';
     return;
   }
   geo = Object.fromEntries(geoList.map(g => [g.code, g]));
   activity = Object.fromEntries(countries.map(c => [c.country_code, c.article_count]));
   try { forecast = await api(API_BASE, '/api/forecast'); } catch (e) { forecast = {}; }
-  const paintLayerButtons = () => document.querySelectorAll('[data-layer]').forEach(x => x.className = `btn ${x.dataset.layer === mapLayer ? 'btn-primary' : 'btn-outline-primary'}`);
-  paintLayerButtons();
+  press('[data-layer]', b => b.dataset.layer === mapLayer);
   document.querySelectorAll('[data-layer]').forEach(b => b.addEventListener('click', () => {
     mapLayer = b.dataset.layer;
-    paintLayerButtons();
+    press('[data-layer]', x => x.dataset.layer === mapLayer);
     renderMarkers();
   }));
   const nCountries = new Set(pairs.filter(p => Object.keys(p.r).length).map(p => p.country)).size;
@@ -291,30 +429,29 @@ function buildCountrySelect() {
   });
 }
 
-function chipBadge(p) {
-  const v = p.r[specKey()];
-  return v ? `<span class="badge ${v.r >= 0 ? 'pos' : 'neg'} bg-light ms-1">r ${fmtR(v.r)}</span>` : '<span class="badge bg-light text-muted ms-1">no rate data</span>';
-}
-
+// Featured producer pairs as an inline run of links, each with its r.
 function buildFeatured() {
   const el = document.getElementById('featured');
-  el.innerHTML = '';
-  pairs.filter(p => p.featured && (!sectorFilter || p.sector === sectorFilter)).forEach(p => {
+  const list = pairs.filter(p => p.featured && (!sectorFilter || p.sector === sectorFilter));
+  el.innerHTML = list.length ? '<span class="lead">Producers</span>' : '';
+  list.forEach((p, i) => {
+    if (i) el.insertAdjacentHTML('beforeend', '<span class="sep">·</span>');
+    const v = p.r[specKey()];
     const b = document.createElement('button');
-    const isActive = active && active.country === p.country && active.sector === p.sector;
-    b.className = `btn btn-sm pair-chip ${isActive ? 'btn-primary' : 'btn-outline-primary'}`;
-    b.innerHTML = `${esc(p.country)} · ${esc(sectorName(p.sector))}${chipBadge(p)}`;
+    b.type = 'button';
+    b.className = active && active.country === p.country && active.sector === p.sector ? 'on' : '';
+    b.innerHTML = `${esc(p.country)} ${esc(sectorName(p.sector))}` + (v ? ` <span class="num ${v.r >= 0 ? 'pos' : 'neg'}">${fmtR(v.r)}</span>` : ' <span class="faint">n/a</span>');
     b.addEventListener('click', () => select(p));
     el.appendChild(b);
   });
 }
 
 function renderLegend() {
-  const size = '<span><span class="dot none"></span>no data · size = article volume</span>';
+  const size = '<span><span class="dot none"></span>no data</span><span>size = article volume</span>';
   document.getElementById('legend').innerHTML = mapLayer === 'hike'
-    ? `<span class="me-3">P(hike in ${esc(fmtMonth(forecast.target_month))}):</span>` +
-      [0.1, 0.5, 0.9].map(p => `<span class="me-2"><span class="dot" style="background:${probColor(p)}"></span>${pct(p)}</span>`).join('') + size
-    : `<span class="me-3"><span class="dot pos"></span>positive r</span><span class="me-3"><span class="dot neg"></span>negative r</span>${size}`;
+    ? `<span>P(hike in ${esc(fmtMonth(forecast.target_month))})</span>` +
+      [0.1, 0.5, 0.9].map(p => `<span><span class="dot" style="background:${probColor(p)}"></span>${pct(p)}</span>`).join('') + size
+    : `<span><span class="dot pos"></span>positive r</span><span><span class="dot neg"></span>negative r</span>${size}`;
 }
 
 function renderMarkers() {
@@ -339,7 +476,7 @@ function renderMarkers() {
       color = v ? (v.r >= 0 ? POS : NEG) : NONE;
       stat = v ? `${esc(sectorName(rep.sector))}: r = ${fmtR(v.r)} (p = ${v.p.toFixed(3)}${v.q != null ? `, q = ${v.q.toFixed(3)}` : ''})` : 'no policy-rate series';
     }
-    const m = L.circleMarker([g.lat, g.lon], { radius, color: has ? '#5a4a3a' : color, weight: 1, fillColor: color, fillOpacity: has ? 0.85 : 0.3 }).addTo(markerLayer);
+    const m = L.circleMarker([g.lat, g.lon], { radius, color: has ? '#3d3a35' : color, weight: 0.8, fillColor: color, fillOpacity: has ? 0.85 : 0.35 }).addTo(markerLayer);
     m.bindTooltip(`<strong>${esc(g.name)}</strong><br>${stat}<br>${activity[cc] || 0} tagged articles`);
     m.on('click', () => {
       const p = rep || pairs.find(x => x.country === cc);
@@ -355,7 +492,7 @@ async function select(pair) {
   buildFeatured();
   const g = geo[pair.country];
   if (g && !map.getBounds().contains([g.lat, g.lon])) map.panTo([g.lat, g.lon]);  // keep the world view unless off-screen
-  document.getElementById('panel').innerHTML = '<p class="text-muted my-5 text-center">Loading…</p>';
+  document.getElementById('panel').innerHTML = '<p class="dim">Loading…</p>';
   await fetchCorrelation();
   renderPanel();
   await Promise.all([fetchInterpretation(), loadFeeds()]);
@@ -411,29 +548,38 @@ async function loadFeeds() {
 
 function feedItem(a) {
   const s = a.sentiment_score || 0;
-  const sent = s > 0.05 ? '<span class="badge bg-light pos">positive</span>' : s < -0.05 ? '<span class="badge bg-light neg">negative</span>' : '';
-  const stance = a.article_category === 'monetary_policy' && a.policy_stance && a.policy_stance !== 'neutral' ? `<span class="badge bg-light text-dark">${esc(a.policy_stance)}</span>` : '';
-  const subtype = a.policy_subtype ? `<span class="badge bg-light text-dark">${esc(a.policy_subtype.replace(/,/g, ', ').replace(/_/g, ' '))}</span>` : '';
-  const tagger = a.tagger === 'llm' ? '<span class="badge bg-secondary" title="Refined by Gemini structured extraction">LLM</span>' : '';
+  const tags = [];
+  if (s > 0.05) tags.push('<span class="pos">positive</span>');
+  else if (s < -0.05) tags.push('<span class="neg">negative</span>');
+  if (a.article_category === 'monetary_policy' && a.policy_stance && a.policy_stance !== 'neutral') tags.push(`<i>${esc(a.policy_stance)}</i>`);
+  if (a.policy_subtype) tags.push(`<i>${esc(a.policy_subtype.replace(/,/g, ', ').replace(/_/g, ' '))}</i>`);
+  if (a.tagger === 'llm') tags.push('<span class="tag-llm" title="Refined by Gemini structured extraction">LLM</span>');
   const date = a.published ? new Date(a.published).toISOString().slice(0, 10) : '';
+  tags.push(esc((a.source_id || '').replace(/_/g, ' ')) + (date ? `, ${date}` : ''));
   const href = /^https?:\/\//.test(a.source_url || '') ? a.source_url : '#';
-  return `<div class="list-group-item py-3">
-      <div class="mb-1"><a href="${esc(href)}" target="_blank" rel="noopener">${esc(a.title)}</a></div>
-      <div class="d-flex flex-wrap gap-1 align-items-center small">${sent}${stance}${subtype}${tagger}
-        <span class="text-muted">${esc((a.source_id || '').replace(/_/g, ' '))}${date ? ' · ' + date : ''}</span></div>
-    </div>`;
+  return `<div class="item"><a href="${esc(href)}" target="_blank" rel="noopener">${esc(a.title)}</a>
+      <div class="meta">${tags.join(' · ')}</div></div>`;
 }
 
 function renderFeeds() {
   const policy = currentArticles.filter(a => a.article_category === 'monetary_policy');
   const stocks = currentArticles.filter(a => a.article_category === 'commodity_stocks');
-  const empty = '<p class="text-muted small p-3 mb-0">No results found.</p>';
+  const empty = '<p class="dim small" style="padding:.75rem 0">No results found.</p>';
   document.getElementById('feed-policy').innerHTML = policy.slice(0, 25).map(feedItem).join('') || empty;
   document.getElementById('feed-stocks').innerHTML = stocks.slice(0, 25).map(feedItem).join('') || empty;
   document.getElementById('count-policy').textContent = policy.length;
   document.getElementById('count-stocks').textContent = stocks.length;
   document.getElementById('feed-scope').textContent = feedScope;
 }
+
+function setFeedTab(tab) {
+  feedTab = tab;
+  press('[data-feed]', b => b.dataset.feed === tab);
+  document.getElementById('feed-policy').classList.toggle('hidden', tab !== 'policy');
+  document.getElementById('feed-stocks').classList.toggle('hidden', tab !== 'stocks');
+  document.getElementById('feed-desc').textContent = FEED_DESC[tab];
+}
+document.querySelectorAll('[data-feed]').forEach(b => b.addEventListener('click', () => setFeedTab(b.dataset.feed)));
 
 // Client-side FALLBACK ONLY, used when /api/interpret can't produce a Gemini
 // interpretation. Strength bands follow the conventional |r| cutoffs (0.3, 0.5).
@@ -445,7 +591,7 @@ function interpretResult(d) {
   const controlPhrase = d.control ? `holding ${d.control.replace(/_/g, ' ')} constant` : 'with no control variable applied';
   return [
     `A ${rateBasis} rate increase in ${esc(countryName(active.country))} is associated with a <strong>${dir}</strong> in ${targetLabel}, ${controlPhrase} (partial r = ${fmtR(d.partial_r)}).`,
-    `At |r| = ${absR.toFixed(2)}, this reads as a <strong>${strength}</strong> relationship (below 0.3 weak, 0.3–0.5 moderate, above 0.5 strong).`,
+    `At |r| = ${absR.toFixed(2)}, this reads as a <strong>${strength}</strong> relationship (below 0.3 weak, 0.3 to 0.5 moderate, above 0.5 strong).`,
     d.p_value >= alpha(d)
       ? `p = ${d.p_value.toFixed(3)} is above ${alpha(d)}: <strong>consistent with chance</strong>; treat this pairing as inconclusive.`
       : d.q_value_bh != null && d.q_value_bh < fdrQ(d)
@@ -461,37 +607,59 @@ const alpha = d => d.alpha ?? 0.05;
 const fdrQ = d => d.fdr_q ?? 0.05;
 
 // Significance after Benjamini–Hochberg correction across the batch family.
-function sigBadge(d) {
-  if (d.p_value >= alpha(d)) return '<span class="badge bg-light text-muted">not significant</span>';
-  if (d.q_value_bh != null && d.q_value_bh < fdrQ(d)) return `<span class="badge bg-primary" title="Survives Benjamini–Hochberg FDR correction at q < ${fdrQ(d)}">p < ${alpha(d)} · FDR-robust</span>`;
-  return `<span class="badge bg-light text-dark border" title="p < ${alpha(d)}, but q ≥ ${fdrQ(d)} after Benjamini–Hochberg correction">p < ${alpha(d)} · not FDR-robust</span>`;
+function verdict(d) {
+  if (d.p_value >= alpha(d)) return { text: 'not significant', cls: 'dim' };
+  if (d.q_value_bh != null && d.q_value_bh < fdrQ(d)) return { text: `p < ${alpha(d)}, FDR-robust`, cls: '', title: `Survives Benjamini–Hochberg FDR correction at q < ${fdrQ(d)}` };
+  return { text: `p < ${alpha(d)}, not FDR-robust`, cls: 'dim', title: `p < ${alpha(d)}, but q ≥ ${fdrQ(d)} after Benjamini–Hochberg correction` };
 }
 
-function hikeSection() {
+// Headline figures, cut out and tucked under the map's lower edge.
+function renderClips() {
+  const el = document.getElementById('clips');
+  if (!active) { el.innerHTML = ''; return; }
+  const d = currentResult && !currentResult.error ? currentResult : null;
+  const f = (forecast.countries || {})[active.country];
+  const name = esc(countryName(active.country)), sec = esc(sectorName(active.sector));
+  const clip = (rot, k, v, s, cls = '') => `<div class="clip" style="--rot:${rot}deg"><div><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="s">${s}</div></div></div>`;
+  const vd = d && verdict(d);
+  el.innerHTML = [
+    clip(-0.8, `${name}, ${sec}`, d ? fmtR(d.partial_r) : 'n/a', d ? `partial r at t+${d.lag}` : 'no rate series', d ? (d.partial_r >= 0 ? 'pos' : 'neg') : 'faint'),
+    clip(0.6, 'Multiple-testing check', d && d.q_value_bh != null ? `q ${d.q_value_bh.toFixed(3)}` : 'n/a', d ? vd.text : 'no result'),
+    clip(-0.4, f ? `P(hike), ${esc(fmtMonth(f.target))}` : 'Next-month hike', f ? pct(f.p) : 'n/a', f ? `base rate ${pct(forecast.base_rate || 0)}` : 'no forecast', f && f.p >= 0.5 ? 'pos' : ''),
+  ].join('');
+}
+
+function renderForecast() {
+  const el = document.getElementById('forecast-body');
+  if (!active) return;
   const f = (forecast.countries || {})[active.country];
   const name = esc(countryName(active.country));
-  if (!f) return `<div class="mt-4 pt-3 border-top"><div class="section-title mb-2">Next-month rate hike</div>
-    <p class="small text-muted mb-0">No forecast for ${name}: there is no BIS policy-rate series to learn from.</p></div>`;
+  if (!f) {
+    el.innerHTML = `<div class="sec-head"><h2>Next-month rate hike</h2></div>
+      <p class="dim">No forecast for ${name}: there is no BIS policy-rate series to learn from.</p>`;
+    return;
+  }
   const base = forecast.base_rate || 0;
   const maxImp = Math.max(...(forecast.drivers || []).map(x => x.importance), 1e-9);
   const lift = f.p / Math.max(base, 1e-9);
-  return `<div class="mt-4 pt-3 border-top">
-    <div class="d-flex justify-content-between align-items-baseline mb-2">
-      <div class="section-title">Next-month rate hike, ${esc(fmtMonth(f.target))}</div>
-      <div class="stat fs-4 ${f.p >= 0.5 ? 'pos' : ''}">${pct(f.p)}</div>
+  el.innerHTML = `
+    <div class="prob-head">
+      <div><h2 style="font-size:1.5rem">Next-month rate hike</h2><div class="spec">${name}, ${esc(fmtMonth(f.target))}</div></div>
+      <div class="big num ${f.p >= 0.5 ? 'pos' : ''}">${pct(f.p)}</div>
     </div>
-    <div class="prob-track mb-1" role="img" aria-label="Hike probability ${pct(f.p)} against a base rate of ${pct(base)}">
+    <div class="prob-track" role="img" aria-label="Hike probability ${pct(f.p)} against a base rate of ${pct(base)}">
       <div class="prob-fill" style="width:${f.p * 100}%"></div><div class="prob-base" style="left:${base * 100}%"></div>
     </div>
-    <div class="d-flex justify-content-between small text-muted mb-3"><span>${lift >= 1 ? `${lift.toFixed(1)}× the` : 'below the'} ${pct(base)} base rate (marker)</span><span>data through ${esc(fmtMonth(f.as_of))}</span></div>
-    <div class="small text-muted mb-2">What drives the hike signal (all countries)</div>
-    ${(forecast.drivers || []).map(x => `<div class="driver-row mb-1"><span>${esc(INDICATOR_LABEL[x.indicator] || x.indicator)}</span><div class="driver-bar" style="width:${Math.max(4, 100 * x.importance / maxImp)}%"></div></div>`).join('')}
-    <p class="small text-muted mt-2 mb-0">Random forest on six monthly lags of each indicator; out-of-sample ROC-AUC ${forecast.cv_roc_auc.toFixed(2)} (0.5 = chance). Driver bars show the drop in ROC-AUC when that indicator is shuffled.</p>
-  </div>`;
+    <div class="small dim" style="display:flex;justify-content:space-between;gap:1rem"><span>${lift >= 1 ? `${lift.toFixed(1)}× the` : 'below the'} ${pct(base)} base rate (marker)</span><span>data through ${esc(fmtMonth(f.as_of))}</span></div>
+    <div class="drivers">
+      <div class="dim" style="margin-bottom:.3rem;font-style:italic">What drives the hike signal, all countries</div>
+      ${(forecast.drivers || []).map(x => `<div class="driver-row"><span>${esc(INDICATOR_LABEL[x.indicator] || x.indicator)}</span><div class="driver-bar" style="width:${Math.max(4, 100 * x.importance / maxImp)}%"></div></div>`).join('')}
+    </div>
+    <p class="small dim" style="margin-top:.8rem">Random forest on six monthly lags of each indicator; out-of-sample ROC-AUC ${forecast.cv_roc_auc.toFixed(2)} (0.5 = chance). Bars show the drop in ROC-AUC when that indicator is shuffled.</p>`;
 }
 
-function statRow(label, value, cls = '') {
-  return `<tr><td class="text-muted">${label}</td><td class="text-end stat ${cls}">${value}</td></tr>`;
+function figRow(label, value, cls = '') {
+  return `<tr><td class="dim">${label}</td><td class="${cls}">${value}</td></tr>`;
 }
 
 function renderPanel() {
@@ -504,68 +672,64 @@ function renderPanel() {
     ? (currentInterpretation
         ? `<p>${esc(currentInterpretation.text)}</p>`
         : interpretResult(d).map(s => `<p>${s}</p>`).join(''))
-    : '<p class="text-muted">No results found for this country, sector and window.</p>';
+    : '<p class="dim">No results found for this country, sector and window.</p>';
+  const vd = d && verdict(d);
 
   panel.innerHTML = `
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-1">
-      <div style="min-width:0">
-        <h4 class="mb-1">${esc(countryName(active.country))} · ${esc(sec)}</h4>
-        <div class="small text-muted">${rateBasis === 'real' ? 'Real' : 'Nominal'} rate vs. ${targetLabel} · Control: ${d ? (d.control ? esc(d.control.replace(/_/g, ' ')) + ' (auto-selected)' : 'none') : 'n/a'} · ${d ? `best lag t+${d.lag}` : 'lag n/a'}</div>
-      </div>
-      <div class="d-flex flex-column align-items-end gap-2">
-        ${d ? sigBadge(d) : ''}
-        <div class="dropdown">
-          <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" ${d ? '' : 'disabled'}>Export</button>
-          <ul class="dropdown-menu dropdown-menu-end">
-            ${['csv', 'xlsx', 'pdf'].map(f => `<li><button class="dropdown-item" data-export="${f}">${f.toUpperCase()}</button></li>`).join('')}
-          </ul>
-        </div>
-      </div>
+    <div class="sec-head" style="margin-bottom:.3rem">
+      <h2>${esc(countryName(active.country))} · ${esc(sec)}</h2>
+      <details class="menu" aria-disabled="${d ? 'false' : 'true'}">
+        <summary>Export</summary>
+        <div class="items">${['csv', 'xlsx', 'pdf'].map(f => `<button type="button" data-export="${f}">${f.toUpperCase()}</button>`).join('')}</div>
+      </details>
     </div>
+    <div class="spec">${rateBasis === 'real' ? 'Real' : 'Nominal'} rate vs. ${targetLabel}; control: ${d ? (d.control ? esc(d.control.replace(/_/g, ' ')) + ' (auto-selected)' : 'none') : 'n/a'}; ${d ? `best lag t+${d.lag}` : 'lag n/a'}${d ? `; <span class="verdict ${vd.cls}" title="${esc(vd.title || '')}">${vd.text}</span>` : ''}</div>
 
-    <div class="d-flex flex-wrap gap-2 my-3">
-      <div class="btn-group btn-group-sm" role="group" aria-label="Rate basis">
-        <button class="btn ${rateBasis === 'nominal' ? 'btn-primary' : 'btn-outline-primary'}" data-basis="nominal">Nominal rate</button>
-        <button class="btn ${rateBasis === 'real' ? 'btn-primary' : 'btn-outline-primary'}" data-basis="real">Real rate</button>
+    <div class="controls">
+      <div class="toggle" role="group" aria-label="Rate basis">
+        <button type="button" data-basis="nominal" aria-pressed="${rateBasis === 'nominal'}">Nominal rate</button>
+        <button type="button" data-basis="real" aria-pressed="${rateBasis === 'real'}">Real rate</button>
       </div>
-      <div class="btn-group btn-group-sm" role="group" aria-label="Target variable">
-        <button class="btn ${target === 'equity_valuation' ? 'btn-primary' : 'btn-outline-primary'}" data-target="equity_valuation">Equity valuation</button>
-        <button class="btn ${target === 'commodity_price' ? 'btn-primary' : 'btn-outline-primary'}" data-target="commodity_price">Commodity price</button>
+      <div class="toggle" role="group" aria-label="Target variable">
+        <button type="button" data-target="equity_valuation" aria-pressed="${target === 'equity_valuation'}">Equity valuation</button>
+        <button type="button" data-target="commodity_price" aria-pressed="${target === 'commodity_price'}">Commodity price</button>
       </div>
     </div>
 
     ${d ? `
-    <table class="table table-sm mb-2">
+    <table class="figures">
       <tbody>
-        ${statRow('Pearson r (raw)', fmtR(d.pearson_r), d.pearson_r >= 0 ? 'pos' : 'neg')}
-        ${statRow('Partial r (control + trend)', fmtR(d.partial_r), d.partial_r >= 0 ? 'pos' : 'neg')}
-        ${statRow('p-value', d.p_value.toFixed(3))}
-        ${statRow(`q-value (BH-FDR, ${d.fdr_family_size || 'n/a'} tests)`, d.q_value_bh != null ? d.q_value_bh.toFixed(3) : 'n/a')}
-        ${statRow('R² (OLS)', d.r_squared.toFixed(3))}
-        ${statRow('Rate change, latest', d.rate_change_latest != null ? d.rate_change_latest.toFixed(2) + ' pp' : 'n/a')}
-        ${statRow(`${esc(sec)} ${targetLabel} change, latest`, d.target_change_latest != null ? d.target_change_latest.toFixed(2) + '%' : 'n/a', (d.target_change_latest || 0) >= 0 ? 'pos' : 'neg')}
+        ${figRow('Pearson r (raw)', fmtR(d.pearson_r), d.pearson_r >= 0 ? 'pos' : 'neg')}
+        ${figRow('Partial r (control + trend)', fmtR(d.partial_r), d.partial_r >= 0 ? 'pos' : 'neg')}
+        ${figRow('p-value', d.p_value.toFixed(3))}
+        ${figRow(`q-value (BH-FDR, ${d.fdr_family_size || 'n/a'} tests)`, d.q_value_bh != null ? d.q_value_bh.toFixed(3) : 'n/a')}
+        ${figRow('R² (OLS)', d.r_squared.toFixed(3))}
+        ${figRow('Rate change, latest', d.rate_change_latest != null ? d.rate_change_latest.toFixed(2) + ' pp' : 'n/a')}
+        ${figRow(`${esc(sec)} ${targetLabel} change, latest`, d.target_change_latest != null ? d.target_change_latest.toFixed(2) + '%' : 'n/a', (d.target_change_latest || 0) >= 0 ? 'pos' : 'neg')}
       </tbody>
     </table>
 
-    <div class="section-title mt-4 mb-2">Best-fit lag</div>
-    <div class="lag-bars">
-      ${[0, 1, 2, 3].map(t => `<div class="bar ${t === d.lag ? 'best' : ''}"><div class="fill" style="height:${t === d.lag ? 64 : 16}px"></div><small class="${t === d.lag ? 'fw-bold' : 'text-muted'}">t+${t}</small></div>`).join('')}
+    <div style="margin-top:1.3rem">
+      <div class="dim" style="font-style:italic;margin-bottom:.4rem">Best-fit lag</div>
+      <div class="lag-bars">
+        ${[0, 1, 2, 3].map(t => `<div class="bar ${t === d.lag ? 'best' : ''}"><div class="fill" style="height:${t === d.lag ? 56 : 14}px"></div><small>t+${t}</small></div>`).join('')}
+      </div>
     </div>` : ''}
 
-    <div class="interpret border-start border-3 ps-3 mt-4">
-      ${interpretHtml}
-    </div>
-    ${hikeSection()}`;
+    <div class="interpret">${interpretHtml}</div>`;
 
   panel.querySelectorAll('[data-basis]').forEach(b => b.addEventListener('click', () => setSpec(b.dataset.basis, target)));
   panel.querySelectorAll('[data-target]').forEach(b => b.addEventListener('click', () => setSpec(rateBasis, b.dataset.target)));
   panel.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
+    b.closest('details').open = false;
     const qs = new URLSearchParams({
       scope: 'correlation', format: b.dataset.export, country: active.country, sector: active.sector, rate_basis: rateBasis,
       start_date: document.getElementById('start-date').value, end_date: document.getElementById('end-date').value,
     });
     window.open(`${EXPORT_BASE}/api/export?${qs}`, '_blank');
   }));
+  renderClips();
+  renderForecast();
 }
 
 async function setSpec(basis, tgt) {
@@ -579,19 +743,28 @@ async function setSpec(basis, tgt) {
   if (active) { await fetchCorrelation(); renderPanel(); await fetchInterpretation(); renderPanel(); }
 }));
 
+// Section index: underline the section currently in view.
+const indexLinks = [...document.querySelectorAll('.index a')];
+const spy = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) indexLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === `#${e.target.id}`));
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+['sec-map', 'sec-findings', 'sec-forecast', 'sec-news'].forEach(id => spy.observe(document.getElementById(id)));
+
 // Onboarding guide: opens once on a first visit (?guide=off skips it, e.g. for
-// screenshots) and any time from the ? button in the navbar.
+// screenshots) and any time from the Guide link in the masthead.
 const GUIDE = [
   ['What this dashboard shows',
    `<p>Monthly central-bank policy-rate changes compared with six metal and semiconductor sectors: copper, lithium, nickel, rare earths, cobalt and semiconductors.</p>
-    <p class="mb-0">Correlations cover the 59 economies with a published policy rate. News is tagged for every economy on the map.</p>`],
+    <p>Correlations cover the 59 economies with a published policy rate. News is tagged for every economy on the map.</p>`],
   ['The map',
    `<ul>
       <li><strong>Correlation</strong> layer: colour is the sign of r for the selected sector (rust positive, teal negative); size is news volume; grey means no rate data.</li>
       <li><strong>Hike probability</strong> layer: darker means a higher chance of a rate rise next month.</li>
-      <li>Pick a country by clicking its marker, a producer chip, or the country list.</li>
+      <li>Pick a country by clicking its marker, a producer link, or the country list. The clippings under the map hold its headline figures.</li>
     </ul>`],
-  ['The correlation panel',
+  ['Findings',
    `<ul>
       <li><strong>Pearson r</strong> is the raw link between rate changes and the sector; <strong>partial r</strong> holds the auto-selected macro control and a trend constant.</li>
       <li><strong>p</strong> tests one result; <strong>q</strong> corrects for the hundreds of results tested, so a result is only <em>FDR-robust</em> when q is below 0.05.</li>
@@ -600,12 +773,12 @@ const GUIDE = [
   ['Forecast and news',
    `<ul>
       <li><strong>Next-month rate hike</strong>: a random-forest probability, the base rate it compares against, and what drives it. Its out-of-sample ROC-AUC is shown (0.5 is chance).</li>
-      <li><strong>News</strong>: monetary-policy and commodity-stock articles for the selected country. <span class="badge bg-secondary">LLM</span> marks articles refined by Gemini.</li>
+      <li><strong>News</strong>: monetary-policy and commodity-stock articles for the selected country. <em>LLM</em> marks articles refined by Gemini.</li>
       <li>Correlation is not causation: read these as leads to investigate.</li>
     </ul>`],
 ];
 let guideStep = 0;
-const guideModal = new bootstrap.Modal(document.getElementById('guide'));
+const guideDialog = document.getElementById('guide');
 function renderGuide() {
   const [title, body] = GUIDE[guideStep];
   document.getElementById('guide-title').textContent = title;
@@ -614,15 +787,19 @@ function renderGuide() {
   document.getElementById('guide-back').disabled = guideStep === 0;
   document.getElementById('guide-next').textContent = guideStep === GUIDE.length - 1 ? 'Done' : 'Next';
 }
-function openGuide() { guideStep = 0; renderGuide(); guideModal.show(); }
+function openGuide() { guideStep = 0; renderGuide(); if (!guideDialog.open) guideDialog.showModal(); }
 document.getElementById('guide-open').addEventListener('click', openGuide);
+document.getElementById('guide-close').addEventListener('click', () => guideDialog.close());
+guideDialog.addEventListener('click', e => { if (e.target === guideDialog) guideDialog.close(); });  // backdrop click
 document.getElementById('guide-back').addEventListener('click', () => { guideStep = Math.max(0, guideStep - 1); renderGuide(); });
 document.getElementById('guide-next').addEventListener('click', () => {
-  if (guideStep < GUIDE.length - 1) { guideStep++; renderGuide(); } else guideModal.hide();
+  if (guideStep < GUIDE.length - 1) { guideStep++; renderGuide(); } else guideDialog.close();
 });
-document.getElementById('guide').addEventListener('hidden.bs.modal', () => {
+guideDialog.addEventListener('close', () => {
   try { localStorage.setItem('mpcc-guide-seen', '1'); } catch (e) { /* storage blocked: guide reappears next visit */ }
 });
+// Close the export menu on an outside click.
+document.addEventListener('click', e => document.querySelectorAll('details.menu[open]').forEach(m => { if (!m.contains(e.target)) m.open = false; }));
 let guideSeen = false;
 try { guideSeen = localStorage.getItem('mpcc-guide-seen') === '1'; } catch (e) { guideSeen = false; }
 if (!guideSeen && params.get('guide') !== 'off') openGuide();
