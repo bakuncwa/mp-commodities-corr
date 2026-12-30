@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>mp-commodities-corr</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161616'/%3E%3Ctext x='32' y='48' font-family='Garamond,Georgia,serif' font-size='46' text-anchor='middle' fill='%23f4f3ef'%3E%24%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='0' fill='%23161616'/%3E%3Ctext x='32' y='48' font-family='Helvetica,Arial,sans-serif' font-size='46' text-anchor='middle' fill='%23f4f3ef'%3E%24%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
   /* --pos/--neg: sign of r and deltas (CVD-safe rust/teal) */
@@ -15,12 +15,12 @@
     --page:#ecebe6; --panel:#fbfaf7; --tile:#f2f1ec; --ink:#161616; --dim:#5f6265; --faint:#8b8e90;
     --line:#dedcd5; --line-2:#c2c0b9; --chart:#3a3e41;
     --pos:#954f12; --neg:#0c7a5a; --none:#a3a6a8;
-    --serif:'EB Garamond', Garamond, 'Times New Roman', Georgia, serif;
-    --radius:10px; --shadow:0 1px 2px rgba(0,0,0,.05), 0 6px 18px -10px rgba(0,0,0,.18);
+    --font:'Google Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --radius:0; --shadow:0 1px 1px rgba(0,0,0,.03);
     color-scheme:light;
   }
   *,*::before,*::after{ box-sizing:border-box; }
-  body{ margin:0; background:var(--page); color:var(--ink); font:16px/1.5 var(--serif); font-variant-numeric:lining-nums; -webkit-font-smoothing:antialiased; }
+  body{ margin:0; background:var(--page); color:var(--ink); font:16px/1.5 var(--font); font-variant-numeric:lining-nums; -webkit-font-smoothing:antialiased; }
   h1,h2,h3{ font-weight:500; margin:0; line-height:1.2; }
   p{ margin:0 0 .6rem; }
   a{ color:inherit; }
@@ -42,7 +42,7 @@
   .titlebar h1{ font-size:clamp(1.35rem, 2.6vw, 1.75rem); }
   .bar-right{ display:flex; align-items:center; gap:1rem; align-self:start; padding-top:.35rem; }
   .filters{ display:flex; flex-wrap:wrap; gap:.45rem; }
-  .filters select, .filters input{ background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:.22rem .55rem; font-size:.92rem; min-width:0; }
+  .filters select, .filters input{ background:var(--panel); border:1px solid var(--line); border-radius:0; padding:.22rem .55rem; font-size:.92rem; min-width:0; }
   .filters select{ appearance:none; -webkit-appearance:none; padding-right:1.5rem; cursor:pointer; min-width:8rem;
     background:var(--panel) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%235f6265'/></svg>") right .5rem center no-repeat; }
   .filters select:focus, .filters input:focus{ outline:2px solid var(--line-2); outline-offset:0; }
@@ -61,21 +61,21 @@
   .trend{ padding:.9rem 1rem .6rem; min-width:0; }
   .p-head{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:.3rem .8rem; margin-bottom:.7rem; }
   .p-head h2{ font-size:1.15rem; }
-  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; font-size:.85rem; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:0; overflow:hidden; font-size:.85rem; }
   .seg button{ background:none; border:0; padding:.12rem .6rem; cursor:pointer; color:var(--dim); }
   .seg button + button{ border-left:1px solid var(--line); }
   .seg button[aria-pressed="true"]{ background:var(--ink); color:#fbfaf7; }
   .tiles{ display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
-  .tile{ background:var(--tile); border-radius:8px; padding:.65rem .6rem .55rem; text-align:center; min-width:0; }
+  .tile{ background:var(--tile); border-radius:0; padding:.65rem .6rem .55rem; text-align:center; min-width:0; }
   .tile .v{ font-size:2rem; line-height:1.05; font-weight:500; font-variant-numeric:lining-nums tabular-nums; }
   .tile .k{ font-size:.92rem; font-weight:500; margin-top:.1rem; }
   .tile .d{ font-size:.85rem; color:var(--dim); margin-top:.15rem; }
   .tri{ font-size:.75em; margin-left:.25rem; }
   .chart{ margin-top:.6rem; height:170px; }
   .chart svg{ display:block; width:100%; height:100%; overflow:visible; }
-  .chart text{ font:12px var(--serif); fill:var(--faint); }
+  .chart text{ font:12px var(--font); fill:var(--faint); }
   .chart-legend{ display:flex; gap:1.2rem; font-size:.85rem; color:var(--dim); margin-top:.2rem; }
-  .chart-legend .sw{ display:inline-block; width:1.1rem; height:.55rem; margin-right:.35rem; vertical-align:.05em; border-radius:2px; background:color-mix(in srgb, var(--chart) 25%, transparent); border-top:1.5px solid var(--chart); }
+  .chart-legend .sw{ display:inline-block; width:1.1rem; height:.55rem; margin-right:.35rem; vertical-align:.05em; border-radius:0; background:color-mix(in srgb, var(--chart) 25%, transparent); border-top:1.5px solid var(--chart); }
   .chart-legend .sw.prev{ background:none; border-top:1.5px dashed var(--faint); }
   .empty{ color:var(--faint); font-style:italic; padding:2.5rem 0; text-align:center; }
 
@@ -85,16 +85,16 @@
   @media (min-width:1000px){ .loc{ grid-template-columns:11rem minmax(0,1fr) minmax(0,1.35fr); } }
   .rail{ display:flex; gap:.5rem; overflow-x:auto; scrollbar-width:none; }
   @media (min-width:1000px){ .rail{ flex-direction:column; } }
-  .rail button{ text-align:left; background:var(--tile); border:1px solid var(--line); border-radius:8px; padding:.7rem .85rem; cursor:pointer; font-size:1rem; font-weight:500; color:var(--dim); white-space:nowrap; position:relative; }
+  .rail button{ text-align:left; background:var(--tile); border:1px solid var(--line); border-radius:0; padding:.7rem .85rem; cursor:pointer; font-size:1rem; font-weight:500; color:var(--dim); white-space:nowrap; position:relative; }
   .rail button[aria-selected="true"]{ background:var(--panel); color:var(--ink); box-shadow:var(--shadow); }
-  .rail button[aria-selected="true"]::before{ content:''; position:absolute; left:-1px; top:-1px; bottom:-1px; width:4px; border-radius:8px 0 0 8px; background:var(--ink); }
+  .rail button[aria-selected="true"]::before{ content:''; position:absolute; left:-1px; top:-1px; bottom:-1px; width:4px; border-radius:0; background:var(--ink); }
   .mid{ padding:1rem 1.1rem; height:480px; overflow-y:auto; min-width:0; }
-  .mid h3{ font-size:1.1rem; margin-bottom:.75rem; }
+  .mid h3{ font-size:1.05rem; margin-bottom:.6rem; }
   .rank{ list-style:none; margin:0; padding:0; }
-  .rank li{ display:grid; grid-template-columns:.55rem minmax(0,1fr) auto 3.6rem; gap:.75rem; align-items:center; padding:.42rem 0; cursor:pointer; border-radius:4px; }
+  .rank li{ display:grid; grid-template-columns:.55rem minmax(0,1fr) auto 3.6rem; gap:.75rem; align-items:center; padding:.34rem 0; cursor:pointer; border-radius:0; }
   .rank li:hover .nm{ text-decoration:underline; }
   .rank li.on .nm{ font-weight:600; }
-  .rank .sw{ width:.55rem; height:1.35rem; border-radius:2px; }
+  .rank .sw{ width:.55rem; height:1.35rem; border-radius:0; }
   .rank .nm{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .rank .val{ text-align:right; font-variant-numeric:lining-nums tabular-nums; }
   .rank .dl{ text-align:right; font-size:.9rem; font-variant-numeric:lining-nums tabular-nums; }
@@ -102,12 +102,12 @@
   #map{ height:480px; width:100%; background:#d7d6d1; }
   /* per-tile filter: a filtered pane shows seams at fractional zoom */
   .leaflet-tile{ filter:grayscale(1) sepia(.1) contrast(.8) brightness(1.12); }
-  .leaflet-container{ font-family:var(--serif); }
-  .leaflet-tooltip{ font:14px/1.4 var(--serif); border-radius:6px; border:1px solid var(--line-2); box-shadow:none; background:var(--panel); }
+  .leaflet-container{ font-family:var(--font); }
+  .leaflet-tooltip{ font:14px/1.4 var(--font); border-radius:0; border:1px solid var(--line-2); box-shadow:none; background:var(--panel); }
   .leaflet-bar{ border:1px solid var(--line-2)!important; box-shadow:none!important; }
   .leaflet-bar a{ background:var(--panel); color:var(--ink); }
   .leaflet-control-attribution{ background:rgba(251,250,247,.85)!important; font-size:11px; }
-  .map-legend{ position:absolute; left:.6rem; bottom:.6rem; z-index:500; background:rgba(251,250,247,.92); border:1px solid var(--line); border-radius:6px; padding:.2rem .55rem; font-size:.82rem; color:var(--dim); display:flex; gap:.7rem; }
+  .map-legend{ position:absolute; left:.6rem; bottom:.6rem; z-index:500; background:rgba(251,250,247,.92); border:1px solid var(--line); border-radius:0; padding:.2rem .55rem; font-size:.82rem; color:var(--dim); display:flex; gap:.7rem; }
   .mapbox{ position:relative; }
 
   /* Findings */
@@ -116,24 +116,24 @@
   table.figures td{ padding:.3rem 0; border-bottom:1px solid var(--line); }
   table.figures td:last-child{ text-align:right; font-variant-numeric:lining-nums tabular-nums; }
   .lag{ display:flex; align-items:center; gap:.4rem; margin:.8rem 0; font-size:.9rem; color:var(--dim); }
-  .lag span.b{ padding:.05rem .45rem; border-radius:5px; border:1px solid var(--line); }
+  .lag span.b{ padding:.05rem .45rem; border-radius:0; border:1px solid var(--line); }
   .lag span.b.on{ background:var(--ink); color:#fbfaf7; border-color:var(--ink); }
   .interpret{ padding-left:.8rem; border-left:2px solid var(--ink); font-size:.95rem; line-height:1.55; }
-  .menu{ position:relative; font-size:.9rem; }
-  .menu summary{ list-style:none; cursor:pointer; border:1px solid var(--line); border-radius:8px; padding:.1rem .6rem; }
-  .menu summary::-webkit-details-marker{ display:none; }
-  .menu[aria-disabled="true"] summary{ color:var(--faint); pointer-events:none; }
-  .menu .items{ position:absolute; right:0; top:1.9rem; z-index:1200; background:var(--panel); border:1px solid var(--line-2); border-radius:8px; padding:.25rem 0; min-width:6rem; box-shadow:var(--shadow); }
-  .menu .items button{ display:block; width:100%; text-align:left; background:none; border:0; padding:.25rem .9rem; cursor:pointer; }
-  .menu .items button:hover{ background:var(--tile); }
-
+  .findings{ padding:.9rem 1.1rem 1rem; }
+  .f-grid{ display:grid; gap:1rem 2rem; }
+  @media (min-width:1000px){ .f-grid{ grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); } }
+  .dl{ display:flex; gap:.9rem; font-size:.85rem; }
+  .dl button{ background:none; border:0; padding:0; cursor:pointer; color:var(--dim); text-decoration:underline; text-underline-offset:2px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:.25rem; margin:0 0 .6rem; }
+  .chips button{ background:none; border:1px solid var(--line); padding:.05rem .38rem; font-size:.76rem; color:var(--dim); cursor:pointer; }
+  .chips button[aria-pressed="true"]{ background:var(--ink); color:#fbfaf7; border-color:var(--ink); }
   /* Drivers */
   .drivers{ margin-top:1rem; padding-top:.8rem; border-top:1px solid var(--line); font-size:.92rem; }
   .driver-row{ display:grid; grid-template-columns:minmax(0,1fr) 40%; gap:.8rem; align-items:center; padding:.15rem 0; }
-  .driver-bar{ height:.4rem; border-radius:2px; background:#b39f86; }
+  .driver-bar{ height:.4rem; border-radius:0; background:#b39f86; }
 
   /* Skeletons */
-  .sk{ display:block; border-radius:4px; background:linear-gradient(90deg,#e6e4de 25%,#f1f0eb 50%,#e6e4de 75%); background-size:200% 100%; animation:sk 1.4s ease-in-out infinite; }
+  .sk{ display:block; border-radius:0; background:linear-gradient(90deg,#e6e4de 25%,#f1f0eb 50%,#e6e4de 75%); background-size:200% 100%; animation:sk 1.4s ease-in-out infinite; }
   @keyframes sk{ from{ background-position:200% 0; } to{ background-position:-200% 0; } }
   @media (prefers-reduced-motion:reduce){ .sk{ animation:none; } }
 
@@ -146,7 +146,7 @@
   .item .meta{ font-size:.85rem; color:var(--faint); margin-top:.15rem; }
 
   /* Guide dialog */
-  dialog#guide{ width:min(34rem, calc(100vw - 2rem)); border:1px solid var(--line-2); border-radius:12px; padding:0; background:var(--panel); color:var(--ink); box-shadow:0 20px 50px -20px rgba(0,0,0,.35); }
+  dialog#guide{ width:min(34rem, calc(100vw - 2rem)); border:1px solid var(--line-2); border-radius:0; padding:0; background:var(--panel); color:var(--ink); box-shadow:0 8px 24px -16px rgba(0,0,0,.25); }
   dialog#guide::backdrop{ background:rgba(236,235,230,.7); backdrop-filter:blur(2px); }
   .g-head{ display:flex; justify-content:space-between; align-items:baseline; padding:1.1rem 1.3rem .5rem; border-bottom:1px solid var(--line); }
   .g-head h3{ font-size:1.35rem; }
@@ -156,7 +156,7 @@
   #guide-body ul{ padding-left:1.1rem; margin:0 0 .7rem; }
   .g-foot{ display:flex; justify-content:space-between; align-items:center; padding:.75rem 1.3rem 1rem; border-top:1px solid var(--line); }
   .g-foot .btns{ display:flex; gap:.5rem; }
-  .g-foot button{ background:var(--tile); border:1px solid var(--line); border-radius:8px; padding:.2rem .8rem; cursor:pointer; }
+  .g-foot button{ background:var(--tile); border:1px solid var(--line); border-radius:0; padding:.2rem .8rem; cursor:pointer; }
   .g-foot button:disabled{ color:var(--faint); cursor:default; }
   .g-foot #guide-next{ background:var(--ink); color:#fbfaf7; border-color:var(--ink); }
 
@@ -224,7 +224,6 @@
     <nav class="rail" role="tablist" aria-label="Views">
       <button type="button" role="tab" data-tab="correlation" aria-selected="true">Correlation</button>
       <button type="button" role="tab" data-tab="hike" aria-selected="false">Hike probability</button>
-      <button type="button" role="tab" data-tab="findings" aria-selected="false">Findings</button>
     </nav>
     <section class="panel mid" id="mid" role="tabpanel" aria-busy="true"></section>
     <div class="panel mapbox">
@@ -232,6 +231,8 @@
       <div class="map-legend" id="legend"></div>
     </div>
   </div>
+
+  <section class="panel findings" id="findings" aria-labelledby="findings-title" aria-busy="true"></section>
 
   <section class="panel news" aria-labelledby="news-title">
     <div class="p-head">
@@ -355,6 +356,8 @@ function skeletonNews() {
 function skeletonMid() {
   document.getElementById('mid').innerHTML = bar('55%', '1.1rem', '.2rem 0 1rem')
     + Array.from({ length: 10 }, () => `<div style="display:flex;gap:.8rem;align-items:center;padding:.55rem 0">${bar('.45rem', '1.1rem')}${bar('55%', '.85rem')}<span style="flex:1"></span>${bar('2.5rem', '.85rem')}</div>`).join('');
+  document.getElementById('findings').innerHTML = bar('30%', '1.1rem', '.1rem 0 .9rem')
+    + `<div class="f-grid"><div>${Array.from({ length: 5 }, () => bar('100%', '.85rem', '0 0 .75rem')).join('')}</div><div>${Array.from({ length: 4 }, () => bar('100%', '.85rem', '0 0 .75rem')).join('')}</div></div>`;
 }
 skeletonTrends(); skeletonMid(); skeletonNews();
 
@@ -374,7 +377,7 @@ async function init() {
   } catch (e) {
     showApiBanner(`Can't reach the API at ${API_BASE} (${e.message}).` + (IS_LOCAL ? ' Start it with: make api' : ' The server may be starting. Reload in a few seconds.'));
     ['rate-tiles', 'rate-chart', 'sector-tiles', 'sector-chart'].forEach(id => { document.getElementById(id).innerHTML = ''; });
-    ['mid', 'news'].forEach(id => { const el = document.getElementById(id); el.innerHTML = '<p class="dim">API unavailable.</p>'; el.removeAttribute('aria-busy'); });
+    ['mid', 'findings', 'news'].forEach(id => { const el = document.getElementById(id); el.innerHTML = '<p class="dim">API unavailable.</p>'; el.removeAttribute('aria-busy'); });
     return;
   }
   geo = Object.fromEntries(geoList.map(g => [g.code, g]));
@@ -618,12 +621,17 @@ function rankRow(key, color, name, val, delta, on) {
   return `<li data-key="${esc(key)}" class="${on ? 'on' : ''}"><span class="sw" style="background:${color}"></span><span class="nm">${name}</span><span class="val">${val}</span><span class="dl">${delta}</span></li>`;
 }
 
+// commodity slice, synced with the sector select
+function sliceChips() {
+  return `<div class="chips" role="group" aria-label="Commodity">${[['', 'All'], ...sectors.map(x => [x.sector_id, x.sector_name])]
+    .map(([id, n]) => `<button type="button" data-slice="${id}" aria-pressed="${sectorFilter === id}">${esc(n)}</button>`).join('')}</div>`;
+}
+
 function renderCorrelationList() {
   const k = specKey();
   const rows = pairs.filter(p => p.r[k] && (!sectorFilter || p.sector === sectorFilter))
     .sort((a, b) => (a.r[k].q ?? 1) - (b.r[k].q ?? 1) || a.r[k].p - b.r[k].p).slice(0, 10);  // by q
-  const scope = sectorFilter ? sectorName(sectorFilter) : 'all sectors';
-  return `<h3>Top 10 correlations by q-value, ${esc(scope)}</h3><ul class="rank">${rows.map(p => {
+  return `<h3>Top 10 correlations by q-value</h3>${sliceChips()}<ul class="rank">${rows.map(p => {
     const v = p.r[k], on = active && active.country === p.country && active.sector === p.sector;
     return rankRow(`${p.country}|${p.sector}`, v.r >= 0 ? POS : NEG, `${esc(countryName(p.country))} · ${esc(sectorName(p.sector))}`,
       fmtR(v.r), `<span class="${v.q != null && v.q < 0.05 ? '' : 'faint'}">q ${v.q != null ? v.q.toFixed(2) : 'n/a'}</span>`, on);
@@ -641,13 +649,22 @@ function renderHikeList() {
   });
   const rows = [...groups.values()].map(g => {
     const euro = g.length > 2 && g.some(([cc]) => cc === 'DE');
-    return euro ? [['DE', g[0][1], `Euro area (${g.length})`]] : g.map(([cc, f]) => [cc, f, countryName(cc)]);
+    return euro ? [['DE', g[0][1], `Euro area (${g.length})`, g.map(([cc]) => cc)]] : g.map(([cc, f]) => [cc, f, countryName(cc), [cc]]);
   }).flat().sort((a, b) => b[1].p - a[1].p).slice(0, 10);
+  // with a commodity slice the right column is its partial r (euro row: member mean)
+  const k = specKey();
+  const sliceR = ccs => {
+    const rs = ccs.map(cc => pairs.find(x => x.country === cc && x.sector === sectorFilter)).filter(p => p && p.r[k]).map(p => p.r[k].r);
+    return rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : null;
+  };
   const maxImp = Math.max(...(forecast.drivers || []).map(x => x.importance), 1e-9);
-  return `<h3>Top 10 hike probabilities, ${esc(fmtMonth(forecast.target_month))}</h3><ul class="rank">${rows.map(([cc, f, label]) => {
-    const p = representative(cc) || pairs.find(x => x.country === cc);
-    return rankRow(p ? `${p.country}|${p.sector}` : cc, probColor(f.p), esc(label), pct(f.p),
-      `<span class="num">${(f.p / Math.max(base, 1e-9)).toFixed(1)}×</span>${tri(f.p - base)}`, active && active.country === cc);
+  return `<h3>Top 10 hike probabilities, ${esc(fmtMonth(forecast.target_month))}${sectorFilter ? `, ${esc(sectorName(sectorFilter).toLowerCase())} r` : ''}</h3>${sliceChips()}<ul class="rank">${rows.map(([cc, f, label, members]) => {
+    const p = (sectorFilter && pairs.find(x => x.country === cc && x.sector === sectorFilter)) || representative(cc) || pairs.find(x => x.country === cc);
+    const r = sectorFilter ? sliceR(members) : null;
+    const right = sectorFilter
+      ? (r != null ? `<span class="num ${r >= 0 ? 'pos' : 'neg'}">r ${fmtR(r)}</span>` : '<span class="faint">n/a</span>')
+      : `<span class="num">${(f.p / Math.max(base, 1e-9)).toFixed(1)}×</span>${tri(f.p - base)}`;
+    return rankRow(p ? `${p.country}|${p.sector}` : cc, probColor(f.p), esc(label), pct(f.p), right, active && active.country === cc);
   }).join('')}</ul>
   <div class="drivers"><div class="dim" style="margin-bottom:.3rem">Drivers, out-of-sample ROC-AUC ${forecast.cv_roc_auc != null ? forecast.cv_roc_auc.toFixed(2) : 'n/a'}</div>
     ${(forecast.drivers || []).map(x => `<div class="driver-row"><span>${esc(INDICATOR_LABEL[x.indicator] || x.indicator)}</span><div class="driver-bar" style="width:${Math.max(4, 100 * x.importance / maxImp)}%"></div></div>`).join('')}
@@ -684,20 +701,19 @@ function renderFindings() {
   const tl = target === 'equity_valuation' ? 'equity valuation' : 'commodity price';
   const row = (l, v, c = '') => `<tr><td class="dim">${l}</td><td class="${c}">${v}</td></tr>`;
   return `
-    <div class="p-head" style="margin-bottom:.4rem"><h3 style="margin:0">${esc(countryName(active.country))} · ${esc(sec)}</h3>
-      <details class="menu" aria-disabled="${d ? 'false' : 'true'}"><summary>Export</summary>
-        <div class="items">${['csv', 'xlsx', 'pdf'].map(f => `<button type="button" data-export="${f}">${f.toUpperCase()}</button>`).join('')}</div>
-      </details></div>
-    <div class="dim" style="font-size:.92rem;margin-bottom:.7rem">${rateBasis === 'real' ? 'Real' : 'Nominal'} rate vs. ${tl}${d && d.control ? `, control: ${esc(INDICATOR_LABEL[d.control] || d.control.replace(/_/g, ' '))}` : ''}</div>
-    ${d ? `<table class="figures"><tbody>
+    <div class="p-head"><h2 id="findings-title">Findings, ${esc(countryName(active.country))} · ${esc(sec)}</h2>
+      ${d ? `<div class="dl">${['csv', 'xlsx', 'pdf'].map(f => `<button type="button" data-export="${f}">${f.toUpperCase()}</button>`).join('')}</div>` : ''}</div>
+    ${d ? `<div class="f-grid"><div>
+    <div class="dim" style="font-size:.92rem;margin-bottom:.5rem">${rateBasis === 'real' ? 'Real' : 'Nominal'} rate vs. ${tl}${d.control ? `, control: ${esc(INDICATOR_LABEL[d.control] || d.control.replace(/_/g, ' '))}` : ''}</div>
+    <table class="figures"><tbody>
       ${row('Pearson r', fmtR(d.pearson_r), d.pearson_r >= 0 ? 'pos' : 'neg')}
       ${row('Partial r', fmtR(d.partial_r), d.partial_r >= 0 ? 'pos' : 'neg')}
       ${row('p-value', d.p_value.toFixed(3))}
       ${row(`q-value (${d.fdr_family_size || 'n/a'} tests)`, d.q_value_bh != null ? d.q_value_bh.toFixed(3) : 'n/a')}
       ${row('R²', d.r_squared.toFixed(3))}
     </tbody></table>
-    <div class="lag">Best lag ${[0, 1, 2, 3].map(t => `<span class="b ${t === d.lag ? 'on' : ''}">t+${t}</span>`).join('')}</div>
-    <div class="interpret">${currentInterpretation ? esc(currentInterpretation.text) : interpretResult(d)}</div>`
+    <div class="lag">Best lag ${[0, 1, 2, 3].map(t => `<span class="b ${t === d.lag ? 'on' : ''}">t+${t}</span>`).join('')}</div></div>
+    <div class="interpret">${currentInterpretation ? esc(currentInterpretation.text) : interpretResult(d)}</div></div>`
     : '<p class="dim">No results for this country, sector and window.</p>'}`;
 }
 
@@ -724,14 +740,20 @@ function renderMid() {
   const el = document.getElementById('mid');
   if (!active) return;
   el.removeAttribute('aria-busy');
-  el.innerHTML = tab === 'hike' ? renderHikeList() : tab === 'findings' ? renderFindings() : renderCorrelationList();
+  el.innerHTML = tab === 'hike' ? renderHikeList() : renderCorrelationList();
+  el.querySelectorAll('[data-slice]').forEach(b => b.addEventListener('click', () => {
+    const sel = document.getElementById('sector-select');
+    sel.value = b.dataset.slice; sel.dispatchEvent(new Event('change'));
+  }));
   el.querySelectorAll('.rank li').forEach(li => li.addEventListener('click', () => {
     const [cc, s] = li.dataset.key.split('|');
     const p = pairs.find(x => x.country === cc && x.sector === s) || pairs.find(x => x.country === cc);
     if (p) select(p);
   }));
-  el.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
-    b.closest('details').open = false;
+  const fe = document.getElementById('findings');
+  fe.removeAttribute('aria-busy');
+  fe.innerHTML = renderFindings();
+  fe.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
     const qs = new URLSearchParams({
       scope: 'correlation', format: b.dataset.export, country: active.country, sector: active.sector, rate_basis: rateBasis,
       start_date: document.getElementById('start-date').value, end_date: document.getElementById('end-date').value,
@@ -775,7 +797,7 @@ const GUIDE = [
    `<ul>
       <li><strong>Correlation</strong>: the 10 strongest links; on the map, rust is positive r, teal negative, size is news volume.</li>
       <li><strong>Hike probability</strong>: the 10 most likely hikes and what drives the forecast; darker markers mean a higher chance.</li>
-      <li>Click a row or a marker to select a country.</li>
+      <li>Slice either list by commodity; click a row or a marker to select a country.</li>
     </ul>`],
   ['Findings and news',
    `<ul>
@@ -807,7 +829,6 @@ guideDialog.addEventListener('close', () => {
   guideSwitch.checked = false;
   try { localStorage.setItem('mpcc-guide-seen', '1'); } catch (e) { /* storage blocked */ }
 });
-document.addEventListener('click', e => document.querySelectorAll('details.menu[open]').forEach(m => { if (!m.contains(e.target)) m.open = false; }));
 let guideSeen = false;
 try { guideSeen = localStorage.getItem('mpcc-guide-seen') === '1'; } catch (e) { guideSeen = false; }
 if (!guideSeen && params.get('guide') !== 'off') openGuide();

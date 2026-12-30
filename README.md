@@ -27,7 +27,7 @@ A serverless GCP application that (i) ingests and tags monetary-policy and commo
 | Distributed (opt-in) | Apache Spark 3.5 (`groupBy().applyInPandas`) |
 | Storage | BigQuery star schema (prod) / DuckDB, same DDL and SQL (dev); GCS raw cache, 30-day lifecycle |
 | Serving | FastAPI on Cloud Run (main + separate export service: CSV/XLSX/PDF via `openpyxl`, `reportlab`) |
-| Frontend | Single static page, no CSS framework: light overview dashboard in EB Garamond (trend panels with KPI tiles and hand-drawn SVG step charts, a tab rail, ranked lists), native `<dialog>`/`<details>`, Leaflet world map (all 218 economies; correlation or hike-probability layer), Firebase Hosting |
+| Frontend | Single static page, no CSS framework: light overview dashboard in Google Sans with square-edged panels (trend panels with KPI tiles and hand-drawn SVG step charts, a tab rail, ranked lists sliceable by commodity, a findings card), native `<dialog>`, Leaflet world map (all 218 economies; correlation or hike-probability layer), Firebase Hosting |
 | IaC / CI | Terraform, Cloud Build, GitHub Actions |
 
 ---
@@ -396,11 +396,11 @@ Production inference and tagging live in `.py` modules, because Cloud Functions 
 
 Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app), taken 2026-12-30 against production data. Desktop views at 1440 px, the mobile view at a true 390 px viewport.
 
-**Dashboard: US/semiconductors** ([`?country=US&sector=semiconductors`](https://mp-commodities-corr.web.app/?country=US&sector=semiconductors)). Two trend panels, each with KPI tiles and a 24-month step chart against the year before (dashed): the policy rate (nominal or real) with its 12-month change and next-month hike probability, and the sector index (equity or commodity) with partial *r*, *q* and its 12-month change. Below, a tab rail (Correlation, Hike probability, Findings), a ranked list and the world map, then the news section. Markers cover all 218 economies; colour is the sign of *r* for the active basis × target, and size is tagged-article volume.
+**Dashboard: US/semiconductors** ([`?country=US&sector=semiconductors`](https://mp-commodities-corr.web.app/?country=US&sector=semiconductors)). Two trend panels, each with KPI tiles and a 24-month step chart against the year before (dashed): the policy rate (nominal or real) with its 12-month change and next-month hike probability, and the sector index (equity or commodity) with partial *r*, *q* and its 12-month change. Below, a tab rail (Correlation, Hike probability), a ranked list with commodity chips and the world map, then the Findings card and the news section. Markers cover all 218 economies; colour is the sign of *r* for the active basis × target, and size is tagged-article volume.
 
 ![Dashboard overview](images/01-dashboard-overview.png)
 
-**Hike probability** ([`?layer=hike`](https://mp-commodities-corr.web.app/?layer=hike)). Top 10 *P*(policy-rate hike in Dec 2026) from the random-forest classifier, as multiples of the 11% base rate (euro members share the ECB forecast, so they form one row), on a single-hue map ramp.
+**Hike probability** ([`?layer=hike`](https://mp-commodities-corr.web.app/?layer=hike)). Top 10 *P*(policy-rate hike in Dec 2026) from the random-forest classifier, on a single-hue map ramp; euro members share the ECB forecast, so they form one row. With **All**, the right column is the multiple of the 11% base rate; with a commodity chip (copper shown), it is that commodity's *r* with the policy rate in each country (member mean for the euro row). The correlation list slices the same way.
 
 ![Hike-probability view](images/02-hike-probability-map.png)
 
@@ -408,9 +408,9 @@ Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app
 
 ![Trend panels](images/04-hike-forecast.png)
 
-**Findings.** *r*, partial *r*, *p*, Benjamini–Hochberg *q* across 940 tests, *R*², best-fit lag and the Gemini interpretation for the selected pair.
+**Findings.** A separate card for the selected pair: *r*, partial *r*, *p*, Benjamini–Hochberg *q* across 940 tests, *R*² and best-fit lag beside the Gemini interpretation, with CSV, XLSX and PDF downloads.
 
-<p align="center"><img src="images/03-correlation-panel.png" alt="Findings" width="480"></p>
+![Findings](images/03-correlation-panel.png)
 
 **News.** A separate section below the location row: monetary-policy and commodity-stock articles for the selected country (worldwide when none are tagged), each showing only the publisher and publication date under the title.
 
@@ -430,7 +430,7 @@ Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app
 - **NLP pipeline.** Restored a news feed that had stored **0 of 5,350** queued articles with a rules-first dictionary tagger plus batched Gemini refinement (20 articles/call, model fallback). Result: **6,977 articles tagged across 103 countries** (4,060 refined by Gemini, newest first) and **20× LLM throughput** (15 → 300 articles/day) within the same free quota. Rules agree with the LLM on 100% of categories and 90% of sector sets.
 - **Statistical inference.** Tests whether policy-rate changes predict sector valuations: H₀ of zero partial correlation for each of **940 specifications** (1,308 country × sector pairs, lags t to t+3, empirically selected macro control), with α = 0.05 and Benjamini–Hochberg FDR at *q* < 0.05 defined as named parameters in code and documented in the notebooks. Closed-form NumPy kernels are **3.6× faster** than Pingouin with 3.1e-15 parity, panel construction is **13× faster** (25.2 s → 1.9 s), and profiling then showed 72% of batch runtime in pandas overhead and 11% in the maths, which already runs in OpenBLAS (scikit-learn's forests in Cython/C++), so vectorizing control selection with NumPy masks, rather than adding C++ or GPU kernels, halved the batch again (9.2 s → 4.5 s, identical results). Benjamini–Hochberg FDR correction, now surfaced in the UI, shows only **53 of 940** specifications survive versus 248 at raw *p* < 0.05.
 - **Machine learning.** Benchmarked 10 algorithms (regularized regression, SVM, k-NN, random forest, gradient boosting, MLP, logistic regression, naive Bayes) under walk-forward validation, with Diebold–Mariano tests. Deployed a random-forest next-month rate-hike classifier for **57 countries**: out-of-sample **ROC-AUC 0.83 vs 0.63** for persistence. It uses publication-lag-aware features, and permutation-importance drivers are shown in the UI.
-- **Platform and delivery.** FastAPI on Cloud Run with TTL caching, Terraform IaC with **zero plan drift**, canary-tested deploys, and a framework-free, serif overview dashboard on Firebase Hosting. The frontend has a world map plotting **all 218 economies** across every continent, a hike-probability layer, deep links (`?country=`, `?sector=`, `?layer=hike`), a four-step onboarding guide and CSV/XLSX/PDF export. Startup CPU boost, request-based CPU and a single-instance wake-up cut cold starts from 13–17 s to **9.5–11.2 s**. The whole system runs within GCP's Always Free tier.
+- **Platform and delivery.** FastAPI on Cloud Run with TTL caching, Terraform IaC with **zero plan drift**, canary-tested deploys, and a framework-free overview dashboard on Firebase Hosting. The frontend has a world map plotting **all 218 economies** across every continent, a hike-probability layer, deep links (`?country=`, `?sector=`, `?layer=hike`), a four-step onboarding guide and CSV/XLSX/PDF export. Startup CPU boost, request-based CPU and a single-instance wake-up cut cold starts from 13–17 s to **9.5–11.2 s**. The whole system runs within GCP's Always Free tier.
 - **Production reliability.** Diagnosed and fixed four latent failures that surfaced on the first full production run:
   - a dependency incompatibility (pyarrow 26 requires NumPy 2) that broke BigQuery DataFrame I/O; rolled back within minutes, then pinned and redeployed via canary;
   - an invalid BigQuery `MERGE` for key-only bridge tables;
