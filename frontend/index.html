@@ -627,9 +627,9 @@ function rankRow(key, color, name, val, delta, on) {
   return `<li data-key="${esc(key)}" class="${on ? 'on' : ''}"><span class="sw" style="background:${color}"></span><span class="nm">${name}</span><span class="val">${val}</span><span class="dl">${delta}</span></li>`;
 }
 
-// commodity slice, synced with the sector select
+// commodity slice (metals only), synced with the sector select
 function sliceChips() {
-  return `<div class="chips" role="group" aria-label="Commodity">${[['', 'All'], ...sectors.map(x => [x.sector_id, x.sector_name])]
+  return `<div class="chips" role="group" aria-label="Commodity">${[['', 'All'], ...sectors.filter(x => x.sector_id !== 'semiconductors').map(x => [x.sector_id, x.sector_name])]
     .map(([id, n]) => `<button type="button" data-slice="${id}" aria-pressed="${sectorFilter === id}">${esc(n)}</button>`).join('')}</div>`;
 }
 
