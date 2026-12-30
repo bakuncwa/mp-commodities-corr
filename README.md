@@ -396,7 +396,7 @@ Production inference and tagging live in `.py` modules, because Cloud Functions 
 
 Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app), taken 2026-12-30 against production data. Desktop views at 1440 px, the mobile view at a true 390 px viewport.
 
-**Dashboard: US/semiconductors** ([`?country=US&sector=semiconductors`](https://mp-commodities-corr.web.app/?country=US&sector=semiconductors)). Two trend panels, each with KPI tiles and a 24-month step chart against the year before (dashed): the policy rate (nominal or real) with its 12-month change and next-month hike probability, and the sector index (equity or commodity) with partial *r*, *q* and its 12-month change. Below, a tab rail (Correlation, Hike probability, Findings, News), a ranked list and the world map. Markers cover all 218 economies; colour is the sign of *r* for the active basis × target, and size is tagged-article volume.
+**Dashboard: US/semiconductors** ([`?country=US&sector=semiconductors`](https://mp-commodities-corr.web.app/?country=US&sector=semiconductors)). Two trend panels, each with KPI tiles and a 24-month step chart against the year before (dashed): the policy rate (nominal or real) with its 12-month change and next-month hike probability, and the sector index (equity or commodity) with partial *r*, *q* and its 12-month change. Below, a tab rail (Correlation, Hike probability, Findings), a ranked list and the world map, then the news section. Markers cover all 218 economies; colour is the sign of *r* for the active basis × target, and size is tagged-article volume.
 
 ![Dashboard overview](images/01-dashboard-overview.png)
 
@@ -408,10 +408,13 @@ Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app
 
 ![Trend panels](images/04-hike-forecast.png)
 
-| Findings with FDR *q*-value | News, publisher and date only |
-| --- | --- |
-| ![Findings](images/03-correlation-panel.png) | ![News feed](images/05-news-feed.png) |
-| *r*, partial *r*, *p*, Benjamini–Hochberg *q* across 940 tests, *R*², best-fit lag, Gemini interpretation | Monetary-policy and commodity-stock articles for the selected country |
+**Findings.** *r*, partial *r*, *p*, Benjamini–Hochberg *q* across 940 tests, *R*², best-fit lag and the Gemini interpretation for the selected pair.
+
+<p align="center"><img src="images/03-correlation-panel.png" alt="Findings" width="480"></p>
+
+**News.** A separate section below the location row: monetary-policy and commodity-stock articles for the selected country (worldwide when none are tagged), each showing only the publisher and publication date under the title.
+
+![News section](images/05-news-feed.png)
 
 **Onboarding guide.** Four steps open on a first visit; the **Guide** switch at the top right shows or hides it.
 
