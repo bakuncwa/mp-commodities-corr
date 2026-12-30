@@ -633,7 +633,7 @@ function renderCorrelationList() {
     .sort((a, b) => (a.r[k].q ?? 1) - (b.r[k].q ?? 1) || a.r[k].p - b.r[k].p).slice(0, 10);  // by q
   return `<h3>Top 10 correlations by q-value</h3>${sliceChips()}<ul class="rank">${rows.map(p => {
     const v = p.r[k], on = active && active.country === p.country && active.sector === p.sector;
-    return rankRow(`${p.country}|${p.sector}`, v.r >= 0 ? POS : NEG, `${esc(countryName(p.country))} · ${esc(sectorName(p.sector))}`,
+    return rankRow(`${p.country}|${p.sector}`, v.r >= 0 ? POS : NEG, `${esc(countryName(p.country))} - ${esc(sectorName(p.sector))}`,
       fmtR(v.r), `<span class="${v.q != null && v.q < 0.05 ? '' : 'faint'}">q ${v.q != null ? v.q.toFixed(2) : 'n/a'}</span>`, on);
   }).join('')}</ul>`;
 }
@@ -701,7 +701,7 @@ function renderFindings() {
   const tl = target === 'equity_valuation' ? 'equity valuation' : 'commodity price';
   const row = (l, v, c = '') => `<tr><td class="dim">${l}</td><td class="${c}">${v}</td></tr>`;
   return `
-    <div class="p-head"><h2 id="findings-title">Findings, ${esc(countryName(active.country))} · ${esc(sec)}</h2>
+    <div class="p-head"><h2 id="findings-title">Findings, ${esc(countryName(active.country))} - ${esc(sec)}</h2>
       ${d ? `<div class="dl">${['csv', 'xlsx', 'pdf'].map(f => `<button type="button" data-export="${f}">${f.toUpperCase()}</button>`).join('')}</div>` : ''}</div>
     ${d ? `<div class="f-grid"><div>
     <div class="dim" style="font-size:.92rem;margin-bottom:.5rem">${rateBasis === 'real' ? 'Real' : 'Nominal'} rate vs. ${tl}${d.control ? `, control: ${esc(INDICATOR_LABEL[d.control] || d.control.replace(/_/g, ' '))}` : ''}</div>
@@ -724,7 +724,7 @@ function renderNews() {
   const item = a => {
     const href = /^https?:\/\//.test(a.source_url || '') ? a.source_url : '#';
     return `<div class="item"><a href="${esc(href)}" target="_blank" rel="noopener">${esc(a.title)}</a>
-      <div class="meta">${esc(publisher(a.source_id))}${a.published ? ` · ${fmtDay(a.published)}` : ''}</div></div>`;
+      <div class="meta">${esc(publisher(a.source_id))}${a.published ? ` - ${fmtDay(a.published)}` : ''}</div></div>`;
   };
   document.getElementById('news-title').textContent = `News, ${feedScope}`;
   document.getElementById('count-policy').textContent = policy.length;
