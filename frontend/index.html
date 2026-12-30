@@ -282,7 +282,7 @@ let active = null;         // {country, sector}
 let sectorFilter = '';
 let currentResult = null;
 let currentInterpretation = null;
-let currentArticles = [];
+let feeds = { policy: [], stocks: [] };
 let series = null;         // /api/series
 let feedTab = 'policy';
 let forecast = {};         // /api/forecast
@@ -414,6 +414,7 @@ function buildSectorSelect() {
       if (next) { await select(next); return; }
     }
     renderMid();
+    loadFeeds();
   });
 }
 
@@ -506,20 +507,25 @@ async function fetchInterpretation() {
 }
 
 // country articles, else latest worldwide
-let feedScope = '';
+// policy news by country; stock news by country and sector filter; each falls back to worldwide
+let feedScopes = { policy: '', stocks: '' }, feedSeq = 0;
+async function fetchFeed(category, sector) {
+  const q = extra => api(API_BASE, `/api/articles?${new URLSearchParams({ article_category: category, limit: '100', ...(sector ? { sector } : {}), ...extra })}`);
+  const rows = await q({ country: active.country });
+  return rows.length ? [rows, countryName(active.country)] : [await q({}), 'Worldwide'];
+}
 async function loadFeeds() {
-  currentArticles = [];
+  const seq = ++feedSeq;  // drop stale responses
+  skeletonNews();
+  let next, scopes;
   try {
-    currentArticles = await api(API_BASE, `/api/articles?${new URLSearchParams({ country: active.country, limit: '100' })}`);
-    feedScope = countryName(active.country);
-    if (!currentArticles.length) {
-      currentArticles = await api(API_BASE, '/api/articles?limit=100');
-      feedScope = 'Worldwide';
-    }
+    const [[p, ps], [st, ss]] = await Promise.all([fetchFeed('monetary_policy'), fetchFeed('commodity_stocks', sectorFilter)]);
+    next = { policy: p, stocks: st }; scopes = { policy: ps, stocks: ss };
   } catch (e) {
-    currentArticles = [];
-    feedScope = 'Unavailable';
+    next = { policy: [], stocks: [] }; scopes = { policy: 'Unavailable', stocks: 'Unavailable' };
   }
+  if (seq !== feedSeq) return;
+  feeds = next; feedScopes = scopes;
   renderNews();
 }
 
@@ -718,17 +724,18 @@ function renderFindings() {
 }
 
 function renderNews() {
-  const policy = currentArticles.filter(a => a.article_category === 'monetary_policy');
-  const stocks = currentArticles.filter(a => a.article_category === 'commodity_stocks');
+  const { policy, stocks } = feeds;
   const list = (feedTab === 'policy' ? policy : stocks).slice(0, 24);
   const item = a => {
     const href = /^https?:\/\//.test(a.source_url || '') ? a.source_url : '#';
     return `<div class="item"><a href="${esc(href)}" target="_blank" rel="noopener">${esc(a.title)}</a>
       <div class="meta">${esc(publisher(a.source_id))}${a.published ? ` - ${fmtDay(a.published)}` : ''}</div></div>`;
   };
-  document.getElementById('news-title').textContent = `News, ${feedScope}`;
-  document.getElementById('count-policy').textContent = policy.length;
-  document.getElementById('count-stocks').textContent = stocks.length;
+  const sec = feedTab === 'stocks' && sectorFilter ? ` - ${sectorName(sectorFilter)}` : '';
+  document.getElementById('news-title').textContent = `News, ${feedScopes[feedTab]}${sec}`;
+  const n = l => (l.length >= 100 ? '100+' : l.length);  // API limit
+  document.getElementById('count-policy').textContent = n(policy);
+  document.getElementById('count-stocks').textContent = n(stocks);
   press('[data-feed]', b => b.dataset.feed === feedTab);
   const el = document.getElementById('news');
   el.innerHTML = list.map(item).join('') || '<p class="dim">No articles.</p>';
@@ -802,7 +809,7 @@ const GUIDE = [
   ['Findings and news',
    `<ul>
       <li><strong>Findings</strong>: r, partial r, p and q (corrected for the hundreds of tests run; a result is FDR-robust when q is below 0.05), R², best lag and a written interpretation.</li>
-      <li><strong>News</strong>: monetary-policy and commodity-stock articles for the selected country.</li>
+      <li><strong>News</strong>: monetary-policy articles for the selected country, and commodity-stock articles for its selected sector.</li>
       <li>Correlation is not causation: read these as leads to investigate.</li>
     </ul>`],
 ];
