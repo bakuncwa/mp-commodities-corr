@@ -43,7 +43,7 @@
   .bar-right{ display:flex; align-items:center; gap:1rem; align-self:start; padding-top:.35rem; }
   .filters{ display:flex; flex-wrap:wrap; gap:.45rem; }
   .filters select, .filters input{ background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:.22rem .55rem; font-size:.92rem; min-width:0; }
-  .filters select{ appearance:none; -webkit-appearance:none; padding-right:1.5rem; cursor:pointer;
+  .filters select{ appearance:none; -webkit-appearance:none; padding-right:1.5rem; cursor:pointer; min-width:8rem;
     background:var(--panel) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%235f6265'/></svg>") right .5rem center no-repeat; }
   .filters select:focus, .filters input:focus{ outline:2px solid var(--line-2); outline-offset:0; }
   .switch{ display:inline-flex; align-items:center; gap:.5rem; cursor:pointer; font-size:.92rem; user-select:none; }
@@ -131,6 +131,11 @@
   .drivers{ margin-top:1rem; padding-top:.8rem; border-top:1px solid var(--line); font-size:.92rem; }
   .driver-row{ display:grid; grid-template-columns:minmax(0,1fr) 40%; gap:.8rem; align-items:center; padding:.15rem 0; }
   .driver-bar{ height:.4rem; border-radius:2px; background:#b39f86; }
+
+  /* Skeletons */
+  .sk{ display:block; border-radius:4px; background:linear-gradient(90deg,#e6e4de 25%,#f1f0eb 50%,#e6e4de 75%); background-size:200% 100%; animation:sk 1.4s ease-in-out infinite; }
+  @keyframes sk{ from{ background-position:200% 0; } to{ background-position:-200% 0; } }
+  @media (prefers-reduced-motion:reduce){ .sk{ animation:none; } }
 
   /* News */
   .news{ padding:.9rem 1.1rem .4rem; }
@@ -221,7 +226,7 @@
       <button type="button" role="tab" data-tab="hike" aria-selected="false">Hike probability</button>
       <button type="button" role="tab" data-tab="findings" aria-selected="false">Findings</button>
     </nav>
-    <section class="panel mid" id="mid" role="tabpanel"><p class="dim">Loading…</p></section>
+    <section class="panel mid" id="mid" role="tabpanel" aria-busy="true"></section>
     <div class="panel mapbox">
       <div id="map" role="img" aria-label="World map: one marker per economy, sized by tagged-article volume and coloured by the active layer"></div>
       <div class="map-legend" id="legend"></div>
@@ -236,7 +241,7 @@
         <button type="button" data-feed="stocks" aria-pressed="false">Commodity stocks <span id="count-stocks">0</span></button>
       </div>
     </div>
-    <div class="news-grid" id="news"><p class="dim">Loading…</p></div>
+    <div class="news-grid" id="news" aria-busy="true"></div>
   </section>
 </div>
 
@@ -332,6 +337,27 @@ async function api(base, path, options) {
   return res.json();
 }
 
+// loading skeletons
+const bar = (w, h, m = '0') => `<span class="sk" style="width:${w};height:${h};margin:${m}"></span>`;
+const skTile = () => `<div class="tile">${bar('45%', '1.9rem', '.15rem auto .45rem')}${bar('65%', '.8rem', '0 auto .35rem')}${bar('50%', '.7rem', '0 auto')}</div>`;
+function skeletonTrends() {
+  ['rate', 'sector'].forEach(k => {
+    document.getElementById(`${k}-tiles`).innerHTML = skTile() + skTile();
+    document.getElementById(`${k}-chart`).innerHTML = bar('100%', '100%');
+    document.getElementById(`${k}-legend`).innerHTML = '';
+  });
+}
+function skeletonNews() {
+  const el = document.getElementById('news');
+  el.setAttribute('aria-busy', 'true');
+  el.innerHTML = Array.from({ length: 8 }, () => `<div class="item">${bar('92%', '.95rem', '.2rem 0 .4rem')}${bar('60%', '.95rem', '0 0 .5rem')}${bar('35%', '.7rem')}</div>`).join('');
+}
+function skeletonMid() {
+  document.getElementById('mid').innerHTML = bar('55%', '1.1rem', '.2rem 0 1rem')
+    + Array.from({ length: 10 }, () => `<div style="display:flex;gap:.8rem;align-items:center;padding:.55rem 0">${bar('.45rem', '1.1rem')}${bar('55%', '.85rem')}<span style="flex:1"></span>${bar('2.5rem', '.85rem')}</div>`).join('');
+}
+skeletonTrends(); skeletonMid(); skeletonNews();
+
 function showApiBanner(msg) {
   const b = document.getElementById('api-banner');
   b.textContent = msg;
@@ -341,15 +367,14 @@ function showApiBanner(msg) {
 async function init() {
   let geoList, countries;
   try {
-    // wake one instance before the parallel requests
-    const waking = setTimeout(() => showApiBanner('Waking the server. This takes about 15 seconds after a quiet period.'), 1500);
-    await api(API_BASE, '/health').finally(() => { clearTimeout(waking); showApiBanner(''); });
+    await api(API_BASE, '/health');  // wake one instance before the parallel requests
     [pairs, sectors, geoList, countries] = await Promise.all([
       api(API_BASE, '/api/pairs'), api(API_BASE, '/api/sectors'), api(API_BASE, '/api/geo'), api(API_BASE, '/api/countries'),
     ]);
   } catch (e) {
     showApiBanner(`Can't reach the API at ${API_BASE} (${e.message}).` + (IS_LOCAL ? ' Start it with: make api' : ' The server may be starting. Reload in a few seconds.'));
-    document.getElementById('mid').innerHTML = '<p class="dim">API unavailable.</p>';
+    ['rate-tiles', 'rate-chart', 'sector-tiles', 'sector-chart'].forEach(id => { document.getElementById(id).innerHTML = ''; });
+    ['mid', 'news'].forEach(id => { const el = document.getElementById(id); el.innerHTML = '<p class="dim">API unavailable.</p>'; el.removeAttribute('aria-busy'); });
     return;
   }
   geo = Object.fromEntries(geoList.map(g => [g.code, g]));
@@ -442,6 +467,7 @@ async function select(pair) {
   renderMarkers();
   const g = geo[pair.country];
   if (g && !map.getBounds().contains([g.lat, g.lon])) map.panTo([g.lat, g.lon]);
+  skeletonTrends(); skeletonNews();
   await Promise.all([fetchCorrelation(), fetchSeries()]);
   renderAll();
   await Promise.all([fetchInterpretation(), loadFeeds()]);
@@ -688,13 +714,16 @@ function renderNews() {
   document.getElementById('count-policy').textContent = policy.length;
   document.getElementById('count-stocks').textContent = stocks.length;
   press('[data-feed]', b => b.dataset.feed === feedTab);
-  document.getElementById('news').innerHTML = list.map(item).join('') || '<p class="dim">No articles.</p>';
+  const el = document.getElementById('news');
+  el.innerHTML = list.map(item).join('') || '<p class="dim">No articles.</p>';
+  el.removeAttribute('aria-busy');
 }
 document.querySelectorAll('[data-feed]').forEach(b => b.addEventListener('click', () => { feedTab = b.dataset.feed; renderNews(); }));
 
 function renderMid() {
   const el = document.getElementById('mid');
   if (!active) return;
+  el.removeAttribute('aria-busy');
   el.innerHTML = tab === 'hike' ? renderHikeList() : tab === 'findings' ? renderFindings() : renderCorrelationList();
   el.querySelectorAll('.rank li').forEach(li => li.addEventListener('click', () => {
     const [cc, s] = li.dataset.key.split('|');
