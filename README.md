@@ -1,4 +1,4 @@
-# mp-commodities-corr: Monetary Policy × Metal & Semiconductor Commodity Correlation Tracker
+# Monetary Policy Interest Rate Correlation for Metal Commodities and Semiconductor Supply Chains Modelling
 
 **Live:** [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app)
 
