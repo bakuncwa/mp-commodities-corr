@@ -152,6 +152,37 @@ def get_correlation(
     }
 
 
+@app.get("/api/series")
+def get_series(country: str = Query(...), sector: str = Query(...)):
+    """Monthly levels for the trend charts: the country's nominal policy rate
+    and real interest rate, and the sector's equity-valuation and commodity-price
+    indexes, each as [[YYYY-MM, value], ...] in date order."""
+    _require(country, VALID_COUNTRIES, "country")
+    _require(sector, VALID_SECTORS, "sector")
+
+    def load():
+        store = get_store()
+        macro = store.query_df(
+            "SELECT date_key, indicator_id, value FROM fact_macro_indicator "
+            f"WHERE country_code = '{country}' AND indicator_id IN ('policy_rate', 'real_interest_rate')"
+        )
+        valuation = store.query_df(f"SELECT date_key, valuation_index AS value FROM fact_equity_valuation WHERE sector_id = '{sector}'")
+        price = store.query_df(f"SELECT date_key, price_index AS value FROM fact_commodity_price WHERE sector_id = '{sector}'")
+
+        def pts(df: pd.DataFrame) -> list:
+            df = df.dropna(subset=["value"]).groupby("date_key", as_index=False)["value"].first().sort_values("date_key")
+            return [[d, round(float(v), 4)] for d, v in zip(df["date_key"], df["value"])]
+
+        return {
+            "nominal": pts(macro[macro["indicator_id"] == "policy_rate"]),
+            "real": pts(macro[macro["indicator_id"] == "real_interest_rate"]),
+            "equity_valuation": pts(valuation),
+            "commodity_price": pts(price),
+        }
+
+    return _cached(f"series|{country}|{sector}", load)
+
+
 @app.get("/api/interpret")
 def get_interpretation(
     country: str = Query(...),

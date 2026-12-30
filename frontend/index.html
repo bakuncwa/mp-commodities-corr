@@ -10,255 +10,230 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-  /* Flat, light, serif-only research sheet (EB Garamond, as on gy-almirol.web.app).
-     Sections are separated by hairline rules, not cards. The two data colours
-     encode the sign of r everywhere (map, figures, links); rust/teal is CVD-safe
-     (ΔE 8.3 deutan / 18.2 normal). */
+  /* Light, serif-only overview dashboard (EB Garamond, as on gy-almirol.web.app):
+     a title bar, two trend panels with KPI tiles, then a tab rail, a ranked
+     list and the map. The two data colours encode sign everywhere (r, deltas);
+     rust/teal is CVD-safe (ΔE 8.3 deutan / 18.2 normal). */
   :root{
-    --paper:#f4f3ef; --sheet:#fbfaf7; --ink:#161616; --dim:#5f6265; --faint:#8b8e90;
-    --line:#d8d6d0; --line-2:#b9b7b1;
+    --page:#ecebe6; --panel:#fbfaf7; --tile:#f2f1ec; --ink:#161616; --dim:#5f6265; --faint:#8b8e90;
+    --line:#dedcd5; --line-2:#c2c0b9; --chart:#3a3e41;
     --pos:#954f12; --neg:#0c7a5a; --none:#a3a6a8;
     --serif:'EB Garamond', Garamond, 'Times New Roman', Georgia, serif;
-    --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .28  0 0 0 0 .24  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+    --radius:10px; --shadow:0 1px 2px rgba(0,0,0,.05), 0 6px 18px -10px rgba(0,0,0,.18);
     color-scheme:light;
   }
   *,*::before,*::after{ box-sizing:border-box; }
-  html{ scroll-behavior:smooth; scroll-padding-top:3.5rem; }
-  body{ margin:0; background:var(--paper) var(--grain); color:var(--ink); font:17px/1.55 var(--serif); font-variant-numeric:lining-nums; -webkit-font-smoothing:antialiased; }
-  h1,h2,h3{ font-weight:500; margin:0; line-height:1.15; }
-  p{ margin:0 0 .75rem; }
-  a{ color:inherit; text-decoration-color:var(--line-2); text-underline-offset:.18em; }
-  a:hover{ text-decoration-color:var(--ink); }
+  body{ margin:0; background:var(--page); color:var(--ink); font:16px/1.5 var(--serif); font-variant-numeric:lining-nums; -webkit-font-smoothing:antialiased; }
+  h1,h2,h3{ font-weight:500; margin:0; line-height:1.2; }
+  p{ margin:0 0 .6rem; }
+  a{ color:inherit; }
   button,select,input{ font:inherit; color:inherit; }
   .pos{ color:var(--pos)!important; } .neg{ color:var(--neg)!important; }
   .dim{ color:var(--dim); } .faint{ color:var(--faint); }
-  .small{ font-size:.875rem; }
   .num{ font-variant-numeric:lining-nums tabular-nums; }
   .hidden{ display:none!important; }
   .dot{ display:inline-block; width:.55rem; height:.55rem; border-radius:50%; margin-right:.35rem; vertical-align:.05em; }
   .dot.pos{ background:var(--pos); } .dot.neg{ background:var(--neg); } .dot.none{ background:var(--none); }
 
-  .wrap{ max-width:1280px; margin:0 auto; padding:0 1rem; }
-  @media (min-width:768px){ .wrap{ padding:0 2rem; } }
+  .shell{ max-width:1440px; margin:0 auto; padding:1rem; display:grid; gap:1rem; }
+  @media (min-width:768px){ .shell{ padding:1.25rem 1.5rem 1.5rem; } }
+  .panel{ background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
 
-  /* Masthead: title, dateline, status */
-  .masthead{ padding-top:1.75rem; padding-bottom:1rem; display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:.5rem 1.5rem; }
-  .masthead h1{ font-size:clamp(1.7rem, 4vw, 2.4rem); font-style:italic; letter-spacing:-.01em; }
-  .masthead .meta{ font-size:.9rem; color:var(--dim); display:flex; align-items:center; gap:1rem; }
-  .guide-link{ background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; text-decoration-color:var(--line-2); text-underline-offset:.18em; }
-  .guide-link:hover{ text-decoration-color:var(--ink); }
+  /* Title bar */
+  .titlebar{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.6rem 1.25rem; }
+  .titlebar .filters{ grid-column:1 / -1; }
+  .titlebar h1{ font-size:clamp(1.35rem, 2.6vw, 1.75rem); }
+  .titlebar h1 .ctx{ color:var(--dim); font-weight:400; }
+  .bar-right{ display:flex; align-items:center; gap:1rem; align-self:start; padding-top:.35rem; }
+  .filters{ display:flex; flex-wrap:wrap; gap:.45rem; }
+  .filters select, .filters input{ background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:.22rem .55rem; font-size:.92rem; min-width:0; }
+  .filters select{ appearance:none; -webkit-appearance:none; padding-right:1.5rem; cursor:pointer;
+    background:var(--panel) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%235f6265'/></svg>") right .5rem center no-repeat; }
+  .filters select:focus, .filters input:focus{ outline:2px solid var(--line-2); outline-offset:0; }
+  #status{ font-size:.88rem; color:var(--dim); white-space:nowrap; }
+  .switch{ display:inline-flex; align-items:center; gap:.5rem; cursor:pointer; font-size:.92rem; user-select:none; }
+  .switch input{ position:absolute; opacity:0; width:1px; height:1px; }
+  .switch .track{ width:2.3rem; height:1.3rem; border-radius:1rem; background:var(--line-2); position:relative; transition:background .2s; }
+  .switch .track::after{ content:''; position:absolute; top:.15rem; left:.15rem; width:1rem; height:1rem; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.25); transition:transform .2s; }
+  .switch input:checked + .track{ background:var(--ink); }
+  .switch input:checked + .track::after{ transform:translateX(1rem); }
+  .switch input:focus-visible + .track{ outline:2px solid var(--pos); outline-offset:2px; }
+  .banner{ color:var(--pos); font-size:.92rem; }
 
-  /* Top-down section index, sticky */
-  .index{ position:sticky; top:0; z-index:1100; background:color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter:blur(6px); border-top:1px solid var(--ink); border-bottom:1px solid var(--line); }
-  .index ol{ list-style:none; margin:0 auto; padding-top:.55rem; padding-bottom:.55rem; display:flex; gap:1.6rem; overflow-x:auto; scrollbar-width:none; }
-  .index a{ text-decoration:none; color:var(--dim); white-space:nowrap; font-size:.95rem; }
-  .index a .n{ color:var(--faint); margin-right:.3rem; font-size:.8rem; }
-  .index a.on, .index a:hover{ color:var(--ink); }
-  .index a.on{ text-decoration:underline; text-decoration-color:var(--ink); text-underline-offset:.35em; }
+  /* Trend panels */
+  .trends{ display:grid; grid-template-columns:1fr; gap:1rem; }
+  @media (min-width:1000px){ .trends{ grid-template-columns:1fr 1fr; } }
+  .trend{ padding:.9rem 1rem .6rem; min-width:0; }
+  .p-head{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:.3rem .8rem; margin-bottom:.7rem; }
+  .p-head h2{ font-size:1.15rem; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; font-size:.85rem; }
+  .seg button{ background:none; border:0; padding:.12rem .6rem; cursor:pointer; color:var(--dim); }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button[aria-pressed="true"]{ background:var(--ink); color:#fbfaf7; }
+  .tiles{ display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
+  .tile{ background:var(--tile); border-radius:8px; padding:.65rem .6rem .55rem; text-align:center; min-width:0; }
+  .tile .v{ font-size:2rem; line-height:1.05; font-weight:500; font-variant-numeric:lining-nums tabular-nums; }
+  .tile .k{ font-size:.92rem; font-weight:500; margin-top:.1rem; }
+  .tile .d{ font-size:.85rem; color:var(--dim); margin-top:.15rem; }
+  .tri{ font-size:.75em; margin-left:.25rem; }
+  .chart{ margin-top:.6rem; height:170px; }
+  .chart svg{ display:block; width:100%; height:100%; overflow:visible; }
+  .chart text{ font:12px var(--serif); fill:var(--faint); }
+  .chart-legend{ display:flex; gap:1.2rem; font-size:.85rem; color:var(--dim); margin-top:.2rem; }
+  .chart-legend .sw{ display:inline-block; width:1.1rem; height:.55rem; margin-right:.35rem; vertical-align:.05em; border-radius:2px; background:color-mix(in srgb, var(--chart) 25%, transparent); border-top:1.5px solid var(--chart); }
+  .chart-legend .sw.prev{ background:none; border-top:1.5px dashed var(--faint); }
+  .empty{ color:var(--faint); font-style:italic; padding:2.5rem 0; text-align:center; }
 
-  .banner{ border-bottom:1px solid var(--line); padding-top:.6rem; padding-bottom:.6rem; color:var(--pos); font-size:.9rem; }
-
-  section{ padding:1.6rem 0 .5rem; }
-  .sec-head{ display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.4rem 1rem; margin-bottom:.9rem; }
-  .sec-head h2{ font-size:1.5rem; }
-  .rule{ border:0; border-top:1px solid var(--line); margin:1.4rem 0; }
-
-  /* Text toggles: the active option is ink and underlined, others dim. */
-  .toggle{ display:inline-flex; gap:.9rem; flex-wrap:wrap; }
-  .toggle button{ background:none; border:0; padding:0; cursor:pointer; color:var(--dim); }
-  .toggle button[aria-pressed="true"]{ color:var(--ink); text-decoration:underline; text-underline-offset:.3em; }
-  .toggle button:hover{ color:var(--ink); }
-  .toggle-sep{ color:var(--line-2); }
-
-  /* Filters: underline only */
-  .filters{ display:flex; flex-wrap:wrap; gap:.6rem 1.4rem; align-items:baseline; margin-bottom:.9rem; }
-  .filters label{ font-size:.85rem; color:var(--faint); margin-right:.35rem; }
-  .field{ display:inline-flex; align-items:baseline; flex:1 1 10rem; min-width:0; }
-  .field select, .field input{ flex:1; min-width:0; background:transparent; border:0; border-bottom:1px solid var(--line-2); padding:.1rem 0; border-radius:0; appearance:none; -webkit-appearance:none; }
-  .field select{ background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%235f6265'/></svg>") right .1rem center no-repeat; padding-right:1rem; cursor:pointer; }
-  .field select:focus, .field input:focus{ outline:none; border-bottom-color:var(--ink); }
-
-  /* Map, with clippings tucked beneath its lower edge */
-  .map-frame{ position:relative; z-index:2; border-top:1px solid var(--ink); border-bottom:1px solid var(--ink); box-shadow:0 10px 14px -12px rgba(0,0,0,.35); }
-  #map{ height:min(56vh,500px); width:100%; background:#ecebe6; }
-  .leaflet-tile-pane{ filter:grayscale(1) sepia(.12) contrast(.82) brightness(1.1); }
+  /* Location row: tab rail, middle panel, map */
+  .loc-title{ font-size:1.15rem; margin:.2rem 0 -.3rem .1rem; }
+  .loc{ display:grid; grid-template-columns:1fr; gap:1rem; }
+  @media (min-width:1000px){ .loc{ grid-template-columns:11rem minmax(0,1fr) minmax(0,1.35fr); } }
+  .rail{ display:flex; gap:.5rem; overflow-x:auto; scrollbar-width:none; }
+  @media (min-width:1000px){ .rail{ flex-direction:column; } }
+  .rail button{ text-align:left; background:var(--tile); border:1px solid var(--line); border-radius:8px; padding:.7rem .85rem; cursor:pointer; font-size:1rem; font-weight:500; color:var(--dim); white-space:nowrap; position:relative; }
+  .rail button[aria-selected="true"]{ background:var(--panel); color:var(--ink); box-shadow:var(--shadow); }
+  .rail button[aria-selected="true"]::before{ content:''; position:absolute; left:-1px; top:-1px; bottom:-1px; width:4px; border-radius:8px 0 0 8px; background:var(--ink); }
+  .mid{ padding:1rem 1.1rem; height:480px; overflow-y:auto; min-width:0; }
+  .mid h3{ font-size:1.1rem; margin-bottom:.75rem; }
+  .rank{ list-style:none; margin:0; padding:0; }
+  .rank li{ display:grid; grid-template-columns:.55rem minmax(0,1fr) auto 3.6rem; gap:.75rem; align-items:center; padding:.42rem 0; cursor:pointer; border-radius:4px; }
+  .rank li:hover .nm{ text-decoration:underline; }
+  .rank li.on .nm{ font-weight:600; }
+  .rank .sw{ width:.55rem; height:1.35rem; border-radius:2px; }
+  .rank .nm{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rank .val{ text-align:right; font-variant-numeric:lining-nums tabular-nums; }
+  .rank .dl{ text-align:right; font-size:.9rem; font-variant-numeric:lining-nums tabular-nums; }
+  .mapbox{ overflow:hidden; min-width:0; }
+  #map{ height:480px; width:100%; background:#d7d6d1; }
+  /* Filter each tile, not the pane: a filtered pane shows seams between tiles at fractional zoom. */
+  .leaflet-tile{ filter:grayscale(1) sepia(.1) contrast(.8) brightness(1.12); }
   .leaflet-container{ font-family:var(--serif); }
-  .leaflet-tooltip{ font:14px/1.4 var(--serif); border-radius:0; border:1px solid var(--line-2); box-shadow:none; background:var(--sheet); }
-  .leaflet-bar{ border:1px solid var(--line-2)!important; box-shadow:none!important; border-radius:0!important; }
-  .leaflet-bar a{ border-radius:0!important; background:var(--sheet); color:var(--ink); }
-  .leaflet-control-attribution{ background:rgba(251,250,247,.8)!important; font-size:11px; }
-
-  .clippings{ position:relative; z-index:1; display:grid; grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr)); gap:1rem 1.6rem; margin:-1.3rem .5rem 0; padding:0 .25rem; }
-  .clip{ filter:drop-shadow(0 1px 1px rgba(0,0,0,.12)) drop-shadow(0 4px 6px rgba(0,0,0,.08)); transform:rotate(var(--rot, 0deg)); }
-  .clip > div{ background:var(--sheet) var(--grain); padding:1.9rem 1rem 1.2rem;
-    /* scissor-cut lower edge; the straight top edge sits under the map */
-    clip-path:polygon(0 0,100% 0,100% 92%,96% 96%,91% 93%,85% 98%,79% 94%,72% 97%,66% 93%,59% 98%,52% 95%,46% 99%,39% 94%,32% 97%,25% 93%,18% 98%,11% 94%,5% 97%,0 93%); }
-  .clip .k{ font-size:.85rem; color:var(--dim); font-style:italic; }
-  .clip .v{ font-size:2rem; line-height:1.1; margin:.15rem 0; font-variant-numeric:lining-nums tabular-nums; }
-  .clip .s{ font-size:.85rem; color:var(--dim); }
-
-  .legend{ font-size:.9rem; color:var(--dim); margin-top:1.1rem; display:flex; flex-wrap:wrap; gap:.25rem 1rem; }
-  .featured{ margin-top:.6rem; font-size:.95rem; line-height:1.9; }
-  .featured .lead{ color:var(--faint); margin-right:.4rem; }
-  .featured button{ background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; text-decoration-color:var(--line-2); text-underline-offset:.2em; }
-  .featured button:hover{ text-decoration-color:var(--ink); }
-  .featured button.on{ text-decoration-color:var(--ink); font-weight:600; }
-  .featured .sep{ color:var(--line-2); margin:0 .45rem; }
-
-  /* Two-column reading layout on wide screens */
-  .columns{ display:grid; grid-template-columns:1fr; gap:0 3rem; }
-  @media (min-width:1100px){ .columns{ grid-template-columns:minmax(0,7fr) minmax(0,5fr); } .columns > .side{ border-left:1px solid var(--line); padding-left:3rem; } }
+  .leaflet-tooltip{ font:14px/1.4 var(--serif); border-radius:6px; border:1px solid var(--line-2); box-shadow:none; background:var(--panel); }
+  .leaflet-bar{ border:1px solid var(--line-2)!important; box-shadow:none!important; }
+  .leaflet-bar a{ background:var(--panel); color:var(--ink); }
+  .leaflet-control-attribution{ background:rgba(251,250,247,.85)!important; font-size:11px; }
+  .map-legend{ position:absolute; left:.6rem; bottom:.6rem; z-index:500; background:rgba(251,250,247,.92); border:1px solid var(--line); border-radius:6px; padding:.2rem .55rem; font-size:.82rem; color:var(--dim); display:flex; gap:.7rem; }
+  .mapbox{ position:relative; }
 
   /* Findings */
-  .spec{ color:var(--dim); font-size:.95rem; }
-  .verdict{ font-style:italic; }
-  .controls{ display:flex; flex-wrap:wrap; gap:.4rem 1.6rem; margin:.8rem 0 1rem; font-size:.95rem; }
-  table.figures{ width:100%; border-collapse:collapse; }
-  table.figures td{ padding:.4rem 0; border-bottom:1px solid var(--line); vertical-align:baseline; }
-  table.figures tr:first-child td{ border-top:1px solid var(--ink); }
-  table.figures tr:last-child td{ border-bottom:1px solid var(--ink); }
+  .controls{ display:flex; flex-wrap:wrap; gap:.5rem; margin:.1rem 0 .8rem; }
+  table.figures{ width:100%; border-collapse:collapse; font-size:.95rem; }
+  table.figures td{ padding:.3rem 0; border-bottom:1px solid var(--line); }
   table.figures td:last-child{ text-align:right; font-variant-numeric:lining-nums tabular-nums; }
-  .lag-bars{ display:flex; gap:.6rem; align-items:flex-end; height:76px; max-width:22rem; }
-  .lag-bars .bar{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:.3rem; }
-  .lag-bars .fill{ width:100%; background:var(--line); }
-  .lag-bars .best .fill{ background:var(--ink); }
-  .lag-bars small{ font-size:.8rem; color:var(--faint); }
-  .lag-bars .best small{ color:var(--ink); }
-  .interpret{ margin-top:1.3rem; padding-left:1rem; border-left:2px solid var(--ink); }
-  .interpret p{ line-height:1.6; }
-  .menu{ position:relative; font-size:.95rem; }
-  .menu summary{ list-style:none; cursor:pointer; text-decoration:underline; text-decoration-color:var(--line-2); text-underline-offset:.2em; }
+  .lag{ display:flex; align-items:center; gap:.4rem; margin:.8rem 0; font-size:.9rem; color:var(--dim); }
+  .lag span.b{ padding:.05rem .45rem; border-radius:5px; border:1px solid var(--line); }
+  .lag span.b.on{ background:var(--ink); color:#fbfaf7; border-color:var(--ink); }
+  .interpret{ padding-left:.8rem; border-left:2px solid var(--ink); font-size:.95rem; line-height:1.55; }
+  .menu{ position:relative; font-size:.9rem; }
+  .menu summary{ list-style:none; cursor:pointer; border:1px solid var(--line); border-radius:8px; padding:.1rem .6rem; }
   .menu summary::-webkit-details-marker{ display:none; }
-  .menu[aria-disabled="true"] summary{ color:var(--faint); pointer-events:none; text-decoration:none; }
-  .menu .items{ position:absolute; right:0; top:1.8rem; z-index:1200; background:var(--sheet); border:1px solid var(--line-2); padding:.3rem 0; min-width:6rem; }
+  .menu[aria-disabled="true"] summary{ color:var(--faint); pointer-events:none; }
+  .menu .items{ position:absolute; right:0; top:1.9rem; z-index:1200; background:var(--panel); border:1px solid var(--line-2); border-radius:8px; padding:.25rem 0; min-width:6rem; box-shadow:var(--shadow); }
   .menu .items button{ display:block; width:100%; text-align:left; background:none; border:0; padding:.25rem .9rem; cursor:pointer; }
-  .menu .items button:hover{ background:var(--paper); }
+  .menu .items button:hover{ background:var(--tile); }
 
-  /* Forecast */
-  .prob-head{ display:flex; justify-content:space-between; align-items:baseline; gap:1rem; }
-  .prob-head .big{ font-size:2.4rem; line-height:1; }
-  .prob-track{ position:relative; height:.4rem; background:var(--line); margin:.7rem 0 .4rem; }
-  .prob-fill{ position:absolute; inset:0 auto 0 0; background:var(--pos); }
-  .prob-base{ position:absolute; top:-.35rem; bottom:-.35rem; width:1.5px; background:var(--ink); }
-  .drivers{ margin-top:1rem; }
-  .driver-row{ display:grid; grid-template-columns:minmax(0,1fr) 40%; gap:.9rem; align-items:center; font-size:.95rem; padding:.2rem 0; }
-  .driver-bar{ height:.35rem; background:#b39f86; }
+  /* Drivers (hike tab) */
+  .drivers{ margin-top:1rem; padding-top:.8rem; border-top:1px solid var(--line); font-size:.92rem; }
+  .driver-row{ display:grid; grid-template-columns:minmax(0,1fr) 40%; gap:.8rem; align-items:center; padding:.15rem 0; }
+  .driver-bar{ height:.4rem; border-radius:2px; background:#b39f86; }
 
-  /* News: a plain list, like a notes app */
-  .feed-list{ max-height:900px; overflow-y:auto; border-top:1px solid var(--ink); }
-  .item{ padding:.75rem 0; border-bottom:1px solid var(--line); }
-  .item a{ text-decoration:none; font-size:1.02rem; line-height:1.35; }
+  /* News */
+  .item{ padding:.6rem 0; border-bottom:1px solid var(--line); }
+  .item:last-child{ border-bottom:0; }
+  .item a{ text-decoration:none; line-height:1.35; }
   .item a:hover{ text-decoration:underline; }
-  .item .meta{ font-size:.85rem; color:var(--dim); margin-top:.2rem; }
-  .item .meta i{ color:var(--ink); }
-  .tag-llm{ font-style:italic; color:var(--ink); }
-
-  footer{ margin-top:2.5rem; padding-bottom:2rem; font-size:.85rem; color:var(--faint); }
+  .item .meta{ font-size:.85rem; color:var(--faint); margin-top:.15rem; }
 
   /* Guide dialog */
-  dialog#guide{ width:min(34rem, calc(100vw - 2rem)); border:1px solid var(--ink); padding:0; background:var(--sheet) var(--grain); color:var(--ink); box-shadow:6px 7px 0 rgba(0,0,0,.08); }
-  dialog#guide::backdrop{ background:rgba(244,243,239,.75); backdrop-filter:blur(2px); }
-  .g-head{ display:flex; justify-content:space-between; align-items:baseline; padding:1.2rem 1.4rem .6rem; border-bottom:1px solid var(--line); }
-  .g-head h3{ font-size:1.4rem; font-style:italic; }
+  dialog#guide{ width:min(34rem, calc(100vw - 2rem)); border:1px solid var(--line-2); border-radius:12px; padding:0; background:var(--panel); color:var(--ink); box-shadow:0 20px 50px -20px rgba(0,0,0,.35); }
+  dialog#guide::backdrop{ background:rgba(236,235,230,.7); backdrop-filter:blur(2px); }
+  .g-head{ display:flex; justify-content:space-between; align-items:baseline; padding:1.1rem 1.3rem .5rem; border-bottom:1px solid var(--line); }
+  .g-head h3{ font-size:1.35rem; }
   .g-close{ background:none; border:0; font-size:1.5rem; line-height:1; cursor:pointer; color:var(--dim); }
-  #guide-body{ padding:1rem 1.4rem .4rem; }
-  #guide-body p, #guide-body li{ line-height:1.6; }
-  #guide-body ul{ padding-left:1.1rem; margin:0 0 .75rem; }
-  .g-foot{ display:flex; justify-content:space-between; align-items:center; padding:.8rem 1.4rem 1.1rem; border-top:1px solid var(--line); }
-  .g-foot .btns{ display:flex; gap:1.2rem; }
-  .g-foot button{ background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; text-underline-offset:.2em; }
-  .g-foot button:disabled{ color:var(--faint); text-decoration:none; cursor:default; }
-  .g-foot #guide-next{ font-weight:600; }
+  #guide-body{ padding:.9rem 1.3rem .3rem; }
+  #guide-body p, #guide-body li{ line-height:1.55; }
+  #guide-body ul{ padding-left:1.1rem; margin:0 0 .7rem; }
+  .g-foot{ display:flex; justify-content:space-between; align-items:center; padding:.75rem 1.3rem 1rem; border-top:1px solid var(--line); }
+  .g-foot .btns{ display:flex; gap:.5rem; }
+  .g-foot button{ background:var(--tile); border:1px solid var(--line); border-radius:8px; padding:.2rem .8rem; cursor:pointer; }
+  .g-foot button:disabled{ color:var(--faint); cursor:default; }
+  .g-foot #guide-next{ background:var(--ink); color:#fbfaf7; border-color:var(--ink); }
 
+  @media (max-width:999.98px){
+    .mid{ height:auto; max-height:480px; }
+    #map{ height:340px; }
+  }
   @media (max-width:575.98px){
-    body{ font-size:16px; }
-    #map{ height:270px; }
-    .clippings{ grid-template-columns:1fr 1fr; gap:.8rem; margin:-1rem .2rem 0; }
-    .clip .v{ font-size:1.6rem; }
-    .clip:nth-child(3){ grid-column:1 / -1; }
-    .index ol{ gap:1.1rem; }
+    .tile .v{ font-size:1.6rem; }
+    .filters select, .filters input{ flex:1 1 9rem; }
+    .filters{ width:100%; }
+    #map{ height:280px; }
   }
 </style>
 </head>
 <body>
 
-<header class="wrap masthead">
-  <div>
-    <h1>Monetary Policy &amp; Commodities</h1>
-    <div class="dim" style="margin-top:.3rem">Policy-rate changes against metal and semiconductor valuations, 218 economies</div>
-  </div>
-  <div class="meta">
-    <span id="status"><span class="dot none"></span>connecting…</span>
-    <button type="button" class="guide-link" id="guide-open" aria-label="How to read this dashboard">Guide</button>
-  </div>
-</header>
-
-<nav class="index" aria-label="Sections">
-  <ol class="wrap">
-    <li><a href="#sec-map" class="on"><span class="n">I</span>Map</a></li>
-    <li><a href="#sec-findings"><span class="n">II</span>Findings</a></li>
-    <li><a href="#sec-forecast"><span class="n">III</span>Forecast</a></li>
-    <li><a href="#sec-news"><span class="n">IV</span>News</a></li>
-  </ol>
-</nav>
-<div id="api-banner" class="wrap banner hidden"></div>
-
-<main class="wrap">
-  <section id="sec-map" style="padding-top:1.2rem">
+<div class="shell">
+  <header class="titlebar">
+    <h1>Monetary Policy &amp; Commodities<span class="ctx" id="ctx"></span></h1>
+    <div class="bar-right">
+      <span id="status"><span class="dot none"></span>connecting…</span>
+      <label class="switch" title="Show the guide">
+        <input type="checkbox" id="guide-switch" role="switch" aria-label="Guide">
+        <span class="track"></span>Guide
+      </label>
+    </div>
     <div class="filters">
-      <div class="toggle" role="group" aria-label="Map layer">
-        <button type="button" data-layer="correlation" aria-pressed="true">Correlation</button>
-        <button type="button" data-layer="hike" aria-pressed="false">Hike probability</button>
-      </div>
-      <span class="field"><label for="sector-select">Sector</label><select id="sector-select"></select></span>
-      <span class="field"><label for="country-select">Country</label><select id="country-select"></select></span>
-      <span class="field"><label for="start-date">From</label><input type="date" id="start-date" value="2016-01-01"></span>
-      <span class="field"><label for="end-date">To</label><input type="date" id="end-date"></span>
+      <select id="sector-select" aria-label="Sector"></select>
+      <select id="country-select" aria-label="Country"></select>
+      <input type="date" id="start-date" value="2016-01-01" aria-label="From">
+      <input type="date" id="end-date" aria-label="To">
     </div>
-    <div class="map-frame">
-      <div id="map" role="img" aria-label="World map: one marker per economy, sized by tagged-article volume and coloured by the sign of the rate-to-valuation correlation for the selected sector"></div>
-    </div>
-    <div class="clippings" id="clips" aria-live="polite"></div>
-    <div class="legend" id="legend"></div>
-    <div class="featured" id="featured"></div>
-  </section>
+  </header>
+  <div id="api-banner" class="banner hidden"></div>
 
-  <hr class="rule">
-
-  <div class="columns">
-    <div>
-      <section id="sec-findings" style="padding-top:0">
-        <div id="panel"><p class="dim">Loading…</p></div>
-      </section>
-      <hr class="rule">
-      <section id="sec-forecast" style="padding-top:0">
-        <div id="forecast-body"></div>
-      </section>
-    </div>
-
-    <aside class="side">
-      <section id="sec-news" style="padding-top:0">
-        <div class="sec-head">
-          <h2>News</h2>
-          <div class="toggle" role="group" aria-label="Article category">
-            <button type="button" data-feed="policy" aria-pressed="true">Monetary policy <span class="faint num" id="count-policy">0</span></button>
-            <button type="button" data-feed="stocks" aria-pressed="false">Commodity stocks <span class="faint num" id="count-stocks">0</span></button>
-          </div>
+  <div class="trends">
+    <section class="panel trend" aria-labelledby="rate-title">
+      <div class="p-head">
+        <h2 id="rate-title">Policy rate</h2>
+        <div class="seg" role="group" aria-label="Rate basis">
+          <button type="button" data-basis="nominal" aria-pressed="true">Nominal</button>
+          <button type="button" data-basis="real" aria-pressed="false">Real</button>
         </div>
-        <p class="small dim" id="feed-desc">Central-bank decisions, rate policy, regulation, export and capital controls.</p>
-        <div class="feed-list" id="feed-policy"></div>
-        <div class="feed-list hidden" id="feed-stocks"></div>
-        <p class="small faint" style="margin-top:.6rem" id="feed-scope">&nbsp;</p>
-      </section>
-    </aside>
+      </div>
+      <div class="tiles" id="rate-tiles"></div>
+      <div class="chart" id="rate-chart"></div>
+      <div class="chart-legend" id="rate-legend"></div>
+    </section>
+    <section class="panel trend" aria-labelledby="sector-title">
+      <div class="p-head">
+        <h2 id="sector-title">Sector</h2>
+        <div class="seg" role="group" aria-label="Target variable">
+          <button type="button" data-target="equity_valuation" aria-pressed="true">Equity</button>
+          <button type="button" data-target="commodity_price" aria-pressed="false">Commodity</button>
+        </div>
+      </div>
+      <div class="tiles" id="sector-tiles"></div>
+      <div class="chart" id="sector-chart"></div>
+      <div class="chart-legend" id="sector-legend"></div>
+    </section>
   </div>
-</main>
 
-<footer class="wrap">
-  <hr class="rule" style="margin:0 0 1rem">
-  Sources: BIS, World Bank, FRED, Yahoo Finance and public RSS. Basemap © OpenStreetMap contributors.
-  <a href="https://github.com/bakuncwa/mp-commodities-corr" target="_blank" rel="noopener">Code</a>
-</footer>
+  <h2 class="loc-title">Rates and sectors by location</h2>
+  <div class="loc">
+    <nav class="rail" role="tablist" aria-label="Views">
+      <button type="button" role="tab" data-tab="correlation" aria-selected="true">Correlation</button>
+      <button type="button" role="tab" data-tab="hike" aria-selected="false">Hike probability</button>
+      <button type="button" role="tab" data-tab="findings" aria-selected="false">Findings</button>
+      <button type="button" role="tab" data-tab="news" aria-selected="false">News</button>
+    </nav>
+    <section class="panel mid" id="mid" role="tabpanel"><p class="dim">Loading…</p></section>
+    <div class="panel mapbox">
+      <div id="map" role="img" aria-label="World map: one marker per economy, sized by tagged-article volume and coloured by the active layer"></div>
+      <div class="map-legend" id="legend"></div>
+    </div>
+  </div>
+</div>
 
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="g-head">
@@ -267,7 +242,7 @@
   </div>
   <div id="guide-body"></div>
   <div class="g-foot">
-    <span class="small dim" id="guide-step"></span>
+    <span class="dim" style="font-size:.9rem" id="guide-step"></span>
     <div class="btns">
       <button type="button" id="guide-back">Back</button>
       <button type="button" id="guide-next">Next</button>
@@ -285,8 +260,9 @@ const API_BASE = params.get('api') || (IS_LOCAL ? 'http://localhost:8000' : 'htt
 const EXPORT_BASE = params.get('export_api') || (IS_LOCAL ? 'http://localhost:8001' : 'https://mp-commodities-export-158129178835.us-central1.run.app');
 
 const POS = '#954f12', NEG = '#0c7a5a', NONE = '#a3a6a8';
+const TREND_MONTHS = 24;   // window drawn in each trend chart; the dashed line is the same months a year earlier
 
-let pairs = [];            // /api/pairs: [{country, sector, featured, r: {"basis|target": {r, p}}}]
+let pairs = [];            // /api/pairs: [{country, sector, featured, r: {"basis|target": {r, p, q}}}]
 let sectors = [];          // /api/sectors
 let geo = {};              // code -> {name, region, lat, lon}
 let activity = {};         // code -> article_count (/api/countries)
@@ -297,40 +273,46 @@ let sectorFilter = '';
 let currentResult = null;
 let currentInterpretation = null;
 let currentArticles = [];
-let feedScope = '';
+let series = null;         // /api/series for the active pair
 let feedTab = 'policy';
 let forecast = {};         // /api/forecast: {cv_roc_auc, base_rate, drivers, target_month, countries: {cc: {p, as_of, target}}}
-let mapLayer = params.get('layer') === 'hike' ? 'hike' : 'correlation';  // ?layer=hike deep-links the forecast view
+let tab = params.get('layer') === 'hike' ? 'hike' : 'correlation';
+let mapLayer = tab;        // the map keeps the last of correlation / hike while Findings or News is open
 const INDICATOR_LABEL = {
   policy_rate: 'Own policy-rate changes', cpi_inflation: 'CPI inflation', unemployment_rate: 'Unemployment',
   reer: 'Real effective exchange rate', fed_funds_rate_global: 'US Fed funds rate',
-  usd_index: 'US dollar index', treasury_yield_10y: 'US 10-year yield',
+  usd_index: 'US dollar index', treasury_yield_10y: 'US 10-year yield', gdp_growth: 'GDP growth',
+  trade_balance: 'Trade balance', gov_debt_pct_gdp: 'Government debt', fdi_net_inflow: 'FDI net inflow',
 };
-const FEED_DESC = {
-  policy: 'Central-bank decisions, rate policy, regulation, export and capital controls.',
-  stocks: 'Sector and company market performance, atomized per commodity.',
+const PUBLISHER = {
+  digitimes: 'DigiTimes', 'investing.com_commodities': 'Investing.com', semiconductor_engineering: 'Semiconductor Engineering',
+  ee_times: 'EE Times', ieee_spectrum: 'IEEE Spectrum', european_central_bank: 'European Central Bank',
+  bank_of_england: 'Bank of England', federal_reserve: 'Federal Reserve', metalminer: 'MetalMiner', semi: 'SEMI', 'mining.com': 'Mining.com',
 };
 
 document.getElementById('end-date').value = new Date().toISOString().slice(0, 10);
 
 // Fit every inhabited continent (fractional zoom), so no region starts off-screen.
-const WORLD = L.latLngBounds([-47, -168], [72, 178]);
+const WORLD = L.latLngBounds([-45, -160], [70, 170]);
 const map = L.map('map', { zoomControl: false, attributionControl: false, scrollWheelZoom: false, worldCopyJump: true, zoomSnap: 0.25 });
 map.fitBounds(WORLD);
-window.addEventListener('resize', () => map.fitBounds(WORLD));
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 6 }).addTo(map);
-L.control.attribution({ prefix: false }).addTo(map).addAttribution('© OpenStreetMap contributors');
-L.control.zoom({ position: 'bottomright' }).addTo(map);
+L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(map).addAttribution('© OpenStreetMap contributors');
+L.control.zoom({ position: 'topright' }).addTo(map);
 const markerLayer = L.layerGroup().addTo(map);
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sectorName = id => (sectors.find(s => s.sector_id === id) || {}).sector_name || id;
 const countryName = cc => (geo[cc] || {}).name || cc;
-const fmtR = r => `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(2)}`;
+const sgn = x => (x >= 0 ? '+' : '−');
+const fmtR = r => `${sgn(r)}${Math.abs(r).toFixed(2)}`;
 const specKey = () => `${rateBasis}|${target}`;
 const fmtMonth = ym => ym ? new Date(`${ym}-01T00:00:00Z`).toLocaleString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
+const fmtDay = iso => iso ? new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
 const pct = x => `${Math.round(x * 100)}%`;
+const tri = x => (x > 0 ? '<span class="tri pos">▲</span>' : x < 0 ? '<span class="tri neg">▼</span>' : '');
 const press = (sel, isOn) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(isOn(b))));
+const publisher = id => PUBLISHER[id] || String(id || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 // Single-hue sequential ramp (light -> rust) for probabilities: lightness carries the value.
 function probColor(p) {
   const a = [243, 233, 223], b = [149, 79, 18];
@@ -360,33 +342,27 @@ async function init() {
     // start their own (~15 s) instance, with its own empty cache.
     const waking = setTimeout(() => {
       document.getElementById('status').innerHTML = '<span class="dot none"></span>waking the server…';
-      document.getElementById('panel').innerHTML = '<p class="dim">Waking the server. This takes about 15 seconds after a quiet period.</p>';
     }, 1500);
     await api(API_BASE, '/health').finally(() => clearTimeout(waking));
     [pairs, sectors, geoList, countries] = await Promise.all([
       api(API_BASE, '/api/pairs'), api(API_BASE, '/api/sectors'), api(API_BASE, '/api/geo'), api(API_BASE, '/api/countries'),
     ]);
   } catch (e) {
-    showApiBanner(`Can't reach the API at ${API_BASE} (${e.message}).` + (IS_LOCAL ? ' Start it with: make api' : ' The Cloud Run service may be cold-starting. Reload in a few seconds.'));
+    showApiBanner(`Can't reach the API at ${API_BASE} (${e.message}).` + (IS_LOCAL ? ' Start it with: make api' : ' The server may be starting. Reload in a few seconds.'));
     document.getElementById('status').innerHTML = '<span class="dot pos"></span>offline';
-    document.getElementById('panel').innerHTML = '<p class="dim">API unavailable.</p>';
+    document.getElementById('mid').innerHTML = '<p class="dim">API unavailable.</p>';
     return;
   }
   geo = Object.fromEntries(geoList.map(g => [g.code, g]));
   activity = Object.fromEntries(countries.map(c => [c.country_code, c.article_count]));
   try { forecast = await api(API_BASE, '/api/forecast'); } catch (e) { forecast = {}; }
-  press('[data-layer]', b => b.dataset.layer === mapLayer);
-  document.querySelectorAll('[data-layer]').forEach(b => b.addEventListener('click', () => {
-    mapLayer = b.dataset.layer;
-    press('[data-layer]', x => x.dataset.layer === mapLayer);
-    renderMarkers();
-  }));
   const nCountries = new Set(pairs.filter(p => Object.keys(p.r).length).map(p => p.country)).size;
-  document.getElementById('status').innerHTML = `<span class="dot neg"></span>live · ${nCountries} countries · ${pairs.length} pairs`;
+  const status = document.getElementById('status');
+  status.innerHTML = '<span class="dot neg"></span>live';
+  status.title = `${nCountries} countries with policy-rate data, ${pairs.length} country-sector pairs`;
 
   buildSectorSelect();
   buildCountrySelect();
-  buildFeatured();
   renderMarkers();
   // ?country=US&sector=semiconductors deep-links a pair (sector optional: best result for the country).
   const wantC = (params.get('country') || '').toUpperCase(), wantS = params.get('sector');
@@ -411,11 +387,11 @@ function buildSectorSelect() {
   el.addEventListener('change', async () => {
     sectorFilter = el.value;
     renderMarkers();
-    buildFeatured();
     if (active && sectorFilter && active.sector !== sectorFilter) {
       const next = pairs.find(p => p.country === active.country && p.sector === sectorFilter) || pairs.find(p => p.sector === sectorFilter && Object.keys(p.r).length);
-      if (next) await select(next);
+      if (next) { await select(next); return; }
     }
+    renderMid();
   });
 }
 
@@ -429,39 +405,18 @@ function buildCountrySelect() {
   });
 }
 
-// Featured producer pairs as an inline run of links, each with its r.
-function buildFeatured() {
-  const el = document.getElementById('featured');
-  const list = pairs.filter(p => p.featured && (!sectorFilter || p.sector === sectorFilter));
-  el.innerHTML = list.length ? '<span class="lead">Producers</span>' : '';
-  list.forEach((p, i) => {
-    if (i) el.insertAdjacentHTML('beforeend', '<span class="sep">·</span>');
-    const v = p.r[specKey()];
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = active && active.country === p.country && active.sector === p.sector ? 'on' : '';
-    b.innerHTML = `${esc(p.country)} ${esc(sectorName(p.sector))}` + (v ? ` <span class="num ${v.r >= 0 ? 'pos' : 'neg'}">${fmtR(v.r)}</span>` : ' <span class="faint">n/a</span>');
-    b.addEventListener('click', () => select(p));
-    el.appendChild(b);
-  });
-}
-
 function renderLegend() {
-  const size = '<span><span class="dot none"></span>no data</span><span>size = article volume</span>';
   document.getElementById('legend').innerHTML = mapLayer === 'hike'
-    ? `<span>P(hike in ${esc(fmtMonth(forecast.target_month))})</span>` +
-      [0.1, 0.5, 0.9].map(p => `<span><span class="dot" style="background:${probColor(p)}"></span>${pct(p)}</span>`).join('') + size
-    : `<span><span class="dot pos"></span>positive r</span><span><span class="dot neg"></span>negative r</span>${size}`;
+    ? [0.1, 0.5, 0.9].map(p => `<span><span class="dot" style="background:${probColor(p)}"></span>${pct(p)}</span>`).join('') + '<span><span class="dot none"></span>no data</span>'
+    : '<span><span class="dot pos"></span>r &gt; 0</span><span><span class="dot neg"></span>r &lt; 0</span><span><span class="dot none"></span>no data</span>';
 }
 
 function renderMarkers() {
   renderLegend();
   markerLayer.clearLayers();
-  const codes = Object.keys(geo);  // every economy; those without data are drawn as small grey dots
   const maxAct = Math.max(1, ...Object.values(activity));
-  codes.forEach(cc => {
+  Object.keys(geo).forEach(cc => {  // every economy; those without data are drawn as small grey dots
     const g = geo[cc];
-    if (!g) return;
     const rep = representative(cc);
     const v = rep && rep.r[specKey()];
     const f = (forecast.countries || {})[cc];
@@ -470,14 +425,15 @@ function renderMarkers() {
     if (mapLayer === 'hike') {
       has = !!f;
       color = f ? probColor(f.p) : NONE;
-      stat = f ? `P(hike in ${fmtMonth(f.target)}) = ${pct(f.p)}` : 'no forecast (no policy-rate series)';
+      stat = f ? `P(hike in ${fmtMonth(f.target)}) = ${pct(f.p)}` : 'no forecast';
     } else {
       has = !!v;
       color = v ? (v.r >= 0 ? POS : NEG) : NONE;
-      stat = v ? `${esc(sectorName(rep.sector))}: r = ${fmtR(v.r)} (p = ${v.p.toFixed(3)}${v.q != null ? `, q = ${v.q.toFixed(3)}` : ''})` : 'no policy-rate series';
+      stat = v ? `${esc(sectorName(rep.sector))}: r = ${fmtR(v.r)}` : 'no policy-rate series';
     }
-    const m = L.circleMarker([g.lat, g.lon], { radius, color: has ? '#3d3a35' : color, weight: 0.8, fillColor: color, fillOpacity: has ? 0.85 : 0.35 }).addTo(markerLayer);
-    m.bindTooltip(`<strong>${esc(g.name)}</strong><br>${stat}<br>${activity[cc] || 0} tagged articles`);
+    const isActive = active && active.country === cc;
+    const m = L.circleMarker([g.lat, g.lon], { radius, color: isActive ? '#161616' : has ? '#3d3a35' : color, weight: isActive ? 2 : 0.8, fillColor: color, fillOpacity: has ? 0.85 : 0.35 }).addTo(markerLayer);
+    m.bindTooltip(`<strong>${esc(g.name)}</strong><br>${stat}<br>${activity[cc] || 0} articles`);
     m.on('click', () => {
       const p = rep || pairs.find(x => x.country === cc);
       if (p) select(p);
@@ -489,14 +445,14 @@ function renderMarkers() {
 async function select(pair) {
   active = { country: pair.country, sector: pair.sector };
   document.getElementById('country-select').value = pair.country;
-  buildFeatured();
+  renderMarkers();
+  renderContext();
   const g = geo[pair.country];
   if (g && !map.getBounds().contains([g.lat, g.lon])) map.panTo([g.lat, g.lon]);  // keep the world view unless off-screen
-  document.getElementById('panel').innerHTML = '<p class="dim">Loading…</p>';
-  await fetchCorrelation();
-  renderPanel();
+  await Promise.all([fetchCorrelation(), fetchSeries()]);
+  renderAll();
   await Promise.all([fetchInterpretation(), loadFeeds()]);
-  renderPanel();
+  renderAll();
 }
 
 async function fetchCorrelation() {
@@ -506,15 +462,16 @@ async function fetchCorrelation() {
     country: active.country, sector: active.sector, rate_basis: rateBasis, target,
     start_date: document.getElementById('start-date').value, end_date: document.getElementById('end-date').value,
   });
-  try {
-    currentResult = await api(API_BASE, `/api/correlation?${qs}`);
-  } catch (e) {
-    currentResult = { error: 'No results found.' };
-  }
+  try { currentResult = await api(API_BASE, `/api/correlation?${qs}`); } catch (e) { currentResult = { error: 'No results found.' }; }
 }
 
-// Gemini-written interpretation; on any failure renderPanel() uses the
-// client-side rule-based interpretResult() instead.
+async function fetchSeries() {
+  series = null;
+  try { series = await api(API_BASE, `/api/series?${new URLSearchParams({ country: active.country, sector: active.sector })}`); } catch (e) { series = null; }
+}
+
+// Gemini-written interpretation; on any failure the client-side
+// rule-based interpretResult() text stays.
 async function fetchInterpretation() {
   currentInterpretation = null;
   if (!currentResult || currentResult.error) return;
@@ -529,57 +486,167 @@ async function fetchInterpretation() {
 
 // Country-tagged articles first; when a country has none yet, fall back to the
 // latest worldwide so the feed is never blank.
+let feedScope = '';
 async function loadFeeds() {
   currentArticles = [];
-  feedScope = '';
   try {
     currentArticles = await api(API_BASE, `/api/articles?${new URLSearchParams({ country: active.country, limit: '100' })}`);
-    feedScope = `Articles tagged ${countryName(active.country)}`;
+    feedScope = countryName(active.country);
     if (!currentArticles.length) {
       currentArticles = await api(API_BASE, '/api/articles?limit=100');
-      feedScope = `No ${countryName(active.country)}-tagged articles yet. Showing latest worldwide.`;
+      feedScope = 'Worldwide';
     }
   } catch (e) {
     currentArticles = [];
-    feedScope = 'Feed unavailable';
+    feedScope = 'Unavailable';
   }
-  renderFeeds();
+  if (tab === 'news') renderMid();
 }
 
-function feedItem(a) {
-  const s = a.sentiment_score || 0;
-  const tags = [];
-  if (s > 0.05) tags.push('<span class="pos">positive</span>');
-  else if (s < -0.05) tags.push('<span class="neg">negative</span>');
-  if (a.article_category === 'monetary_policy' && a.policy_stance && a.policy_stance !== 'neutral') tags.push(`<i>${esc(a.policy_stance)}</i>`);
-  if (a.policy_subtype) tags.push(`<i>${esc(a.policy_subtype.replace(/,/g, ', ').replace(/_/g, ' '))}</i>`);
-  if (a.tagger === 'llm') tags.push('<span class="tag-llm" title="Refined by Gemini structured extraction">LLM</span>');
-  const date = a.published ? new Date(a.published).toISOString().slice(0, 10) : '';
-  tags.push(esc((a.source_id || '').replace(/_/g, ' ')) + (date ? `, ${date}` : ''));
-  const href = /^https?:\/\//.test(a.source_url || '') ? a.source_url : '#';
-  return `<div class="item"><a href="${esc(href)}" target="_blank" rel="noopener">${esc(a.title)}</a>
-      <div class="meta">${tags.join(' · ')}</div></div>`;
+function renderContext() {
+  const s = document.getElementById('start-date').value.slice(0, 7), e = document.getElementById('end-date').value.slice(0, 7);
+  document.getElementById('ctx').textContent = active ? `, ${countryName(active.country)} · ${sectorName(active.sector)}, ${fmtMonth(s)} to ${fmtMonth(e)}` : '';
 }
 
-function renderFeeds() {
-  const policy = currentArticles.filter(a => a.article_category === 'monetary_policy');
-  const stocks = currentArticles.filter(a => a.article_category === 'commodity_stocks');
-  const empty = '<p class="dim small" style="padding:.75rem 0">No results found.</p>';
-  document.getElementById('feed-policy').innerHTML = policy.slice(0, 25).map(feedItem).join('') || empty;
-  document.getElementById('feed-stocks').innerHTML = stocks.slice(0, 25).map(feedItem).join('') || empty;
-  document.getElementById('count-policy').textContent = policy.length;
-  document.getElementById('count-stocks').textContent = stocks.length;
-  document.getElementById('feed-scope').textContent = feedScope;
+/* ---------- trend charts ---------- */
+
+// Last TREND_MONTHS points up to the end date, plus the value 12 months before each.
+function trendWindow(points) {
+  const end = document.getElementById('end-date').value.slice(0, 7);
+  const upto = (points || []).filter(([d]) => d <= end);
+  const byMonth = new Map(upto);
+  const cur = upto.slice(-TREND_MONTHS);
+  const prevOf = d => { const [y, m] = d.split('-'); return byMonth.get(`${+y - 1}-${m}`); };
+  return { cur, prev: cur.map(([d]) => [d, prevOf(d)]) };
 }
 
-function setFeedTab(tab) {
-  feedTab = tab;
-  press('[data-feed]', b => b.dataset.feed === tab);
-  document.getElementById('feed-policy').classList.toggle('hidden', tab !== 'policy');
-  document.getElementById('feed-stocks').classList.toggle('hidden', tab !== 'stocks');
-  document.getElementById('feed-desc').textContent = FEED_DESC[tab];
+// Step-area chart (current window) with a dashed step line for the year before.
+function stepChart(el, cur, prev, unit) {
+  const w = el.clientWidth || 600, h = el.clientHeight || 170, padL = 46, padR = 8, padT = 8, padB = 22;
+  const vals = [...cur.map(p => p[1]), ...prev.map(p => p[1])].filter(v => v != null && isFinite(v));
+  if (cur.length < 2 || !vals.length) { el.innerHTML = '<div class="empty">No series for this selection</div>'; return; }
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  const span = hi - lo; lo -= span * 0.08; hi += span * 0.08;
+  const n = cur.length, x = i => padL + (w - padL - padR) * i / n, y = v => padT + (h - padT - padB) * (1 - (v - lo) / (hi - lo));
+  const step = pts => {
+    let d = '', open = false;
+    pts.forEach(([, v], i) => {
+      if (v == null || !isFinite(v)) { open = false; return; }
+      d += `${open ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}H${x(i + 1).toFixed(1)}`;
+      open = true;
+    });
+    return d;
+  };
+  const line = step(cur);
+  const area = `${line}V${(h - padB).toFixed(1)}H${x(0).toFixed(1)}Z`;
+  const ticks = [0, 0.5, 1].map(t => lo + (hi - lo) * (0.1 + 0.8 * t));
+  const fmt = v => unit === '%' ? `${v.toFixed(Math.abs(hi - lo) < 3 ? 2 : 1)}%` : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0);
+  const months = cur.map(p => p[0]);
+  const labels = months.map((d, i) => ({ d, i })).filter(({ d }, i) => i % 3 === 0 || i === n - 1)
+    .map(({ d, i }) => `<text x="${(x(i) + x(i + 1)) / 2}" y="${h - 5}" text-anchor="middle">${new Date(`${d}-01T00:00:00Z`).toLocaleString('en', { month: 'short', timeZone: 'UTC' })}${d.endsWith('-01') || i === 0 ? ` ${d.slice(2, 4)}` : ''}</text>`).join('');
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Monthly series, last ${n} months, with the year before dashed">
+    <defs><linearGradient id="g-${el.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3e41" stop-opacity=".28"/><stop offset="1" stop-color="#3a3e41" stop-opacity=".04"/></linearGradient></defs>
+    ${ticks.map(t => `<line x1="${padL}" x2="${w - padR}" y1="${y(t)}" y2="${y(t)}" stroke="#e4e2db"/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`).join('')}
+    <path d="${area}" fill="url(#g-${el.id})"/>
+    <path d="${line}" fill="none" stroke="#3a3e41" stroke-width="1.6"/>
+    <path d="${step(prev)}" fill="none" stroke="#8b8e90" stroke-width="1.4" stroke-dasharray="5 4"/>
+    ${labels}
+  </svg>`;
 }
-document.querySelectorAll('[data-feed]').forEach(b => b.addEventListener('click', () => setFeedTab(b.dataset.feed)));
+
+function tile(v, k, d, cls = '') {
+  return `<div class="tile"><div class="v ${cls}">${v}</div><div class="k">${k}</div><div class="d">${d}</div></div>`;
+}
+
+function renderTrends() {
+  if (!active) return;
+  const name = countryName(active.country), sec = sectorName(active.sector);
+  const d = currentResult && !currentResult.error ? currentResult : null;
+  const f = (forecast.countries || {})[active.country];
+  const base = forecast.base_rate || 0;
+  press('[data-basis]', b => b.dataset.basis === rateBasis);
+  press('[data-target]', b => b.dataset.target === target);
+
+  // Policy rate panel
+  document.getElementById('rate-title').textContent = `${rateBasis === 'real' ? 'Real interest rate' : 'Policy rate'}, ${name}`;
+  const rw = trendWindow(series && series[rateBasis]);
+  const last = rw.cur[rw.cur.length - 1], yearAgo = last && rw.prev[rw.prev.length - 1][1];
+  const chg = last && yearAgo != null ? last[1] - yearAgo : null;
+  document.getElementById('rate-tiles').innerHTML =
+    (last ? tile(`${last[1].toFixed(2)}%`, `${rateBasis === 'real' ? 'Real rate' : 'Policy rate'}, ${fmtMonth(last[0])}`,
+      chg != null ? `vs a year earlier <span class="num">${sgn(chg)}${Math.abs(chg).toFixed(2)} pp</span>${tri(chg)}` : 'no prior-year value')
+      : tile('n/a', 'Policy rate', 'no BIS policy-rate series', 'faint')) +
+    (f ? tile(pct(f.p), `P(hike), ${fmtMonth(f.target)}`, `vs ${pct(base)} base rate <span class="num">${(f.p / Math.max(base, 1e-9)).toFixed(1)}×</span>${tri(f.p - base)}`, f.p >= 0.5 ? 'pos' : '')
+       : tile('n/a', 'P(hike)', 'no forecast', 'faint'));
+  stepChart(document.getElementById('rate-chart'), rw.cur, rw.prev, '%');
+  document.getElementById('rate-legend').innerHTML = rw.cur.length > 1 ? `<span><span class="sw"></span>${rateBasis === 'real' ? 'Real rate' : 'Policy rate'}</span><span><span class="sw prev"></span>Year before</span>` : '';
+
+  // Sector panel
+  const tl = target === 'equity_valuation' ? 'equity valuation' : 'commodity price';
+  document.getElementById('sector-title').textContent = `${sec}, ${tl}`;
+  const sw = trendWindow(series && series[target]);
+  const sl = sw.cur[sw.cur.length - 1], sPrev = sl && sw.prev[sw.prev.length - 1][1];
+  const sChg = sl && sPrev ? 100 * (sl[1] / sPrev - 1) : null;
+  const vd = d && verdict(d);
+  document.getElementById('sector-tiles').innerHTML =
+    (d ? tile(fmtR(d.partial_r), `Partial r, t+${d.lag}`, `q <span class="num">${d.q_value_bh != null ? d.q_value_bh.toFixed(3) : 'n/a'}</span>, ${vd.text}`, d.partial_r >= 0 ? 'pos' : 'neg')
+       : tile('n/a', 'Partial r', 'no result for this window', 'faint')) +
+    (sChg != null ? tile(`${sgn(sChg)}${Math.abs(sChg).toFixed(1)}%`, `12-month change, ${fmtMonth(sl[0])}`, `index <span class="num">${sl[1].toFixed(1)}</span>${tri(sChg)}`, sChg >= 0 ? 'pos' : 'neg')
+       : tile('n/a', '12-month change', 'no index series', 'faint'));
+  stepChart(document.getElementById('sector-chart'), sw.cur, sw.prev, 'idx');
+  document.getElementById('sector-legend').innerHTML = sw.cur.length > 1 ? `<span><span class="sw"></span>${sec} ${tl} index</span><span><span class="sw prev"></span>Year before</span>` : '';
+}
+
+/* ---------- middle panel ---------- */
+
+function setTab(t) {
+  tab = t;
+  if (t === 'correlation' || t === 'hike') { mapLayer = t; renderMarkers(); }
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  renderMid();
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+
+function rankRow(key, color, name, val, delta, on) {
+  return `<li data-key="${esc(key)}" class="${on ? 'on' : ''}"><span class="sw" style="background:${color}"></span><span class="nm">${name}</span><span class="val">${val}</span><span class="dl">${delta}</span></li>`;
+}
+
+function renderCorrelationList() {
+  const k = specKey();
+  const rows = pairs.filter(p => p.r[k] && (!sectorFilter || p.sector === sectorFilter))
+    .sort((a, b) => (a.r[k].q ?? 1) - (b.r[k].q ?? 1) || a.r[k].p - b.r[k].p).slice(0, 10);  // most robust first
+  const scope = sectorFilter ? sectorName(sectorFilter) : 'all sectors';
+  return `<h3>Top 10 correlations by q-value, ${esc(scope)}</h3><ul class="rank">${rows.map(p => {
+    const v = p.r[k], on = active && active.country === p.country && active.sector === p.sector;
+    return rankRow(`${p.country}|${p.sector}`, v.r >= 0 ? POS : NEG, `${esc(countryName(p.country))} · ${esc(sectorName(p.sector))}`,
+      fmtR(v.r), `<span class="${v.q != null && v.q < 0.05 ? '' : 'faint'}">q ${v.q != null ? v.q.toFixed(2) : 'n/a'}</span>`, on);
+  }).join('')}</ul>`;
+}
+
+function renderHikeList() {
+  const cs = forecast.countries || {};
+  const base = forecast.base_rate || 0;
+  // Euro members share the ECB forecast (anchored on DE): one row for the group.
+  const groups = new Map();
+  Object.entries(cs).filter(([cc]) => !sectorFilter || pairs.some(p => p.country === cc && p.sector === sectorFilter)).forEach(([cc, f]) => {
+    const k = `${f.p.toFixed(4)}|${f.target}`;
+    groups.set(k, [...(groups.get(k) || []), [cc, f]]);
+  });
+  const rows = [...groups.values()].map(g => {
+    const euro = g.length > 2 && g.some(([cc]) => cc === 'DE');
+    return euro ? [['DE', g[0][1], `Euro area (${g.length})`]] : g.map(([cc, f]) => [cc, f, countryName(cc)]);
+  }).flat().sort((a, b) => b[1].p - a[1].p).slice(0, 10);
+  const maxImp = Math.max(...(forecast.drivers || []).map(x => x.importance), 1e-9);
+  return `<h3>Top 10 hike probabilities, ${esc(fmtMonth(forecast.target_month))}</h3><ul class="rank">${rows.map(([cc, f, label]) => {
+    const p = representative(cc) || pairs.find(x => x.country === cc);
+    return rankRow(p ? `${p.country}|${p.sector}` : cc, probColor(f.p), esc(label), pct(f.p),
+      `<span class="num">${(f.p / Math.max(base, 1e-9)).toFixed(1)}×</span>${tri(f.p - base)}`, active && active.country === cc);
+  }).join('')}</ul>
+  <div class="drivers"><div class="dim" style="margin-bottom:.3rem">Drivers, out-of-sample ROC-AUC ${forecast.cv_roc_auc != null ? forecast.cv_roc_auc.toFixed(2) : 'n/a'}</div>
+    ${(forecast.drivers || []).map(x => `<div class="driver-row"><span>${esc(INDICATOR_LABEL[x.indicator] || x.indicator)}</span><div class="driver-bar" style="width:${Math.max(4, 100 * x.importance / maxImp)}%"></div></div>`).join('')}
+  </div>`;
+}
 
 // Client-side FALLBACK ONLY, used when /api/interpret can't produce a Gemini
 // interpretation. Strength bands follow the conventional |r| cutoffs (0.3, 0.5).
@@ -589,138 +656,74 @@ function interpretResult(d) {
   const strength = absR < 0.2 ? 'very weak' : absR < 0.3 ? 'weak' : absR < 0.5 ? 'moderate' : 'strong';
   const targetLabel = target === 'equity_valuation' ? `${sectorName(active.sector)} sector valuation` : `${sectorName(active.sector)} spot price`;
   const controlPhrase = d.control ? `holding ${d.control.replace(/_/g, ' ')} constant` : 'with no control variable applied';
-  return [
-    `A ${rateBasis} rate increase in ${esc(countryName(active.country))} is associated with a <strong>${dir}</strong> in ${targetLabel}, ${controlPhrase} (partial r = ${fmtR(d.partial_r)}).`,
-    `At |r| = ${absR.toFixed(2)}, this reads as a <strong>${strength}</strong> relationship (below 0.3 weak, 0.3 to 0.5 moderate, above 0.5 strong).`,
-    d.p_value >= alpha(d)
-      ? `p = ${d.p_value.toFixed(3)} is above ${alpha(d)}: <strong>consistent with chance</strong>; treat this pairing as inconclusive.`
-      : d.q_value_bh != null && d.q_value_bh < fdrQ(d)
-        ? `p = ${d.p_value.toFixed(3)}, and it <strong>survives false-discovery-rate correction</strong> across all ${d.fdr_family_size} tested specifications (q = ${d.q_value_bh.toFixed(3)}).`
-        : `p = ${d.p_value.toFixed(3)} is below ${alpha(d)}, but after correcting for the ${d.fdr_family_size || 'many'} specifications tested, q = ${d.q_value_bh != null ? d.q_value_bh.toFixed(3) : 'n/a'}, so it is <strong>not robust</strong> to multiple testing.`,
-    `R² = ${d.r_squared.toFixed(2)}: the rate change and its control jointly explain about <strong>${Math.round(d.r_squared * 100)}%</strong> of month-to-month variation in ${targetLabel}.`,
-    d.lag === 0 ? 'The best fit is at <strong>zero lag</strong>, the same month as the rate change.' : `The best fit is at a <strong>${d.lag}-month lag</strong>.`,
-  ];
+  const sig = d.p_value >= alpha(d)
+    ? `p = ${d.p_value.toFixed(3)} is above ${alpha(d)}, so it is consistent with chance.`
+    : d.q_value_bh != null && d.q_value_bh < fdrQ(d)
+      ? `p = ${d.p_value.toFixed(3)}, and it survives false-discovery-rate correction (q = ${d.q_value_bh.toFixed(3)}).`
+      : `p = ${d.p_value.toFixed(3)}, but q = ${d.q_value_bh != null ? d.q_value_bh.toFixed(3) : 'n/a'} after correcting for multiple tests, so it is not robust.`;
+  return `A ${rateBasis} rate increase in ${esc(countryName(active.country))} goes with a <strong>${dir}</strong> in ${targetLabel}, ${controlPhrase}: a <strong>${strength}</strong> link (partial r = ${fmtR(d.partial_r)}), best at a ${d.lag}-month lag. ${sig} R² = ${d.r_squared.toFixed(2)}.`;
 }
 
 // Test thresholds come from the API (analysis.correlation_regression.ALPHA / FDR_Q).
 const alpha = d => d.alpha ?? 0.05;
 const fdrQ = d => d.fdr_q ?? 0.05;
-
-// Significance after Benjamini–Hochberg correction across the batch family.
 function verdict(d) {
-  if (d.p_value >= alpha(d)) return { text: 'not significant', cls: 'dim' };
-  if (d.q_value_bh != null && d.q_value_bh < fdrQ(d)) return { text: `p < ${alpha(d)}, FDR-robust`, cls: '', title: `Survives Benjamini–Hochberg FDR correction at q < ${fdrQ(d)}` };
-  return { text: `p < ${alpha(d)}, not FDR-robust`, cls: 'dim', title: `p < ${alpha(d)}, but q ≥ ${fdrQ(d)} after Benjamini–Hochberg correction` };
+  if (d.p_value >= alpha(d)) return { text: 'not significant' };
+  if (d.q_value_bh != null && d.q_value_bh < fdrQ(d)) return { text: 'FDR-robust' };
+  return { text: 'not FDR-robust' };
 }
 
-// Headline figures, cut out and tucked under the map's lower edge.
-function renderClips() {
-  const el = document.getElementById('clips');
-  if (!active) { el.innerHTML = ''; return; }
-  const d = currentResult && !currentResult.error ? currentResult : null;
-  const f = (forecast.countries || {})[active.country];
-  const name = esc(countryName(active.country)), sec = esc(sectorName(active.sector));
-  const clip = (rot, k, v, s, cls = '') => `<div class="clip" style="--rot:${rot}deg"><div><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="s">${s}</div></div></div>`;
-  const vd = d && verdict(d);
-  el.innerHTML = [
-    clip(-0.8, `${name}, ${sec}`, d ? fmtR(d.partial_r) : 'n/a', d ? `partial r at t+${d.lag}` : 'no rate series', d ? (d.partial_r >= 0 ? 'pos' : 'neg') : 'faint'),
-    clip(0.6, 'Multiple-testing check', d && d.q_value_bh != null ? `q ${d.q_value_bh.toFixed(3)}` : 'n/a', d ? vd.text : 'no result'),
-    clip(-0.4, f ? `P(hike), ${esc(fmtMonth(f.target))}` : 'Next-month hike', f ? pct(f.p) : 'n/a', f ? `base rate ${pct(forecast.base_rate || 0)}` : 'no forecast', f && f.p >= 0.5 ? 'pos' : ''),
-  ].join('');
-}
-
-function renderForecast() {
-  const el = document.getElementById('forecast-body');
-  if (!active) return;
-  const f = (forecast.countries || {})[active.country];
-  const name = esc(countryName(active.country));
-  if (!f) {
-    el.innerHTML = `<div class="sec-head"><h2>Next-month rate hike</h2></div>
-      <p class="dim">No forecast for ${name}: there is no BIS policy-rate series to learn from.</p>`;
-    return;
-  }
-  const base = forecast.base_rate || 0;
-  const maxImp = Math.max(...(forecast.drivers || []).map(x => x.importance), 1e-9);
-  const lift = f.p / Math.max(base, 1e-9);
-  el.innerHTML = `
-    <div class="prob-head">
-      <div><h2 style="font-size:1.5rem">Next-month rate hike</h2><div class="spec">${name}, ${esc(fmtMonth(f.target))}</div></div>
-      <div class="big num ${f.p >= 0.5 ? 'pos' : ''}">${pct(f.p)}</div>
-    </div>
-    <div class="prob-track" role="img" aria-label="Hike probability ${pct(f.p)} against a base rate of ${pct(base)}">
-      <div class="prob-fill" style="width:${f.p * 100}%"></div><div class="prob-base" style="left:${base * 100}%"></div>
-    </div>
-    <div class="small dim" style="display:flex;justify-content:space-between;gap:1rem"><span>${lift >= 1 ? `${lift.toFixed(1)}× the` : 'below the'} ${pct(base)} base rate (marker)</span><span>data through ${esc(fmtMonth(f.as_of))}</span></div>
-    <div class="drivers">
-      <div class="dim" style="margin-bottom:.3rem;font-style:italic">What drives the hike signal, all countries</div>
-      ${(forecast.drivers || []).map(x => `<div class="driver-row"><span>${esc(INDICATOR_LABEL[x.indicator] || x.indicator)}</span><div class="driver-bar" style="width:${Math.max(4, 100 * x.importance / maxImp)}%"></div></div>`).join('')}
-    </div>
-    <p class="small dim" style="margin-top:.8rem">Random forest on six monthly lags of each indicator; out-of-sample ROC-AUC ${forecast.cv_roc_auc.toFixed(2)} (0.5 = chance). Bars show the drop in ROC-AUC when that indicator is shuffled.</p>`;
-}
-
-function figRow(label, value, cls = '') {
-  return `<tr><td class="dim">${label}</td><td class="${cls}">${value}</td></tr>`;
-}
-
-function renderPanel() {
-  const panel = document.getElementById('panel');
-  if (!active) return;
+function renderFindings() {
   const d = currentResult && !currentResult.error ? currentResult : null;
   const sec = sectorName(active.sector);
-  const targetLabel = target === 'equity_valuation' ? 'equity valuation' : 'commodity price';
-  const interpretHtml = d
-    ? (currentInterpretation
-        ? `<p>${esc(currentInterpretation.text)}</p>`
-        : interpretResult(d).map(s => `<p>${s}</p>`).join(''))
-    : '<p class="dim">No results found for this country, sector and window.</p>';
-  const vd = d && verdict(d);
-
-  panel.innerHTML = `
-    <div class="sec-head" style="margin-bottom:.3rem">
-      <h2>${esc(countryName(active.country))} · ${esc(sec)}</h2>
-      <details class="menu" aria-disabled="${d ? 'false' : 'true'}">
-        <summary>Export</summary>
+  const tl = target === 'equity_valuation' ? 'equity valuation' : 'commodity price';
+  const row = (l, v, c = '') => `<tr><td class="dim">${l}</td><td class="${c}">${v}</td></tr>`;
+  return `
+    <div class="p-head" style="margin-bottom:.4rem"><h3 style="margin:0">${esc(countryName(active.country))} · ${esc(sec)}</h3>
+      <details class="menu" aria-disabled="${d ? 'false' : 'true'}"><summary>Export</summary>
         <div class="items">${['csv', 'xlsx', 'pdf'].map(f => `<button type="button" data-export="${f}">${f.toUpperCase()}</button>`).join('')}</div>
-      </details>
-    </div>
-    <div class="spec">${rateBasis === 'real' ? 'Real' : 'Nominal'} rate vs. ${targetLabel}; control: ${d ? (d.control ? esc(d.control.replace(/_/g, ' ')) + ' (auto-selected)' : 'none') : 'n/a'}; ${d ? `best lag t+${d.lag}` : 'lag n/a'}${d ? `; <span class="verdict ${vd.cls}" title="${esc(vd.title || '')}">${vd.text}</span>` : ''}</div>
+      </details></div>
+    <div class="dim" style="font-size:.92rem;margin-bottom:.7rem">${rateBasis === 'real' ? 'Real' : 'Nominal'} rate vs. ${tl}${d && d.control ? `, control: ${esc(INDICATOR_LABEL[d.control] || d.control.replace(/_/g, ' '))}` : ''}</div>
+    ${d ? `<table class="figures"><tbody>
+      ${row('Pearson r', fmtR(d.pearson_r), d.pearson_r >= 0 ? 'pos' : 'neg')}
+      ${row('Partial r', fmtR(d.partial_r), d.partial_r >= 0 ? 'pos' : 'neg')}
+      ${row('p-value', d.p_value.toFixed(3))}
+      ${row(`q-value (${d.fdr_family_size || 'n/a'} tests)`, d.q_value_bh != null ? d.q_value_bh.toFixed(3) : 'n/a')}
+      ${row('R²', d.r_squared.toFixed(3))}
+    </tbody></table>
+    <div class="lag">Best lag ${[0, 1, 2, 3].map(t => `<span class="b ${t === d.lag ? 'on' : ''}">t+${t}</span>`).join('')}</div>
+    <div class="interpret">${currentInterpretation ? esc(currentInterpretation.text) : interpretResult(d)}</div>`
+    : '<p class="dim">No results for this country, sector and window.</p>'}`;
+}
 
-    <div class="controls">
-      <div class="toggle" role="group" aria-label="Rate basis">
-        <button type="button" data-basis="nominal" aria-pressed="${rateBasis === 'nominal'}">Nominal rate</button>
-        <button type="button" data-basis="real" aria-pressed="${rateBasis === 'real'}">Real rate</button>
-      </div>
-      <div class="toggle" role="group" aria-label="Target variable">
-        <button type="button" data-target="equity_valuation" aria-pressed="${target === 'equity_valuation'}">Equity valuation</button>
-        <button type="button" data-target="commodity_price" aria-pressed="${target === 'commodity_price'}">Commodity price</button>
-      </div>
-    </div>
+function renderNews() {
+  const policy = currentArticles.filter(a => a.article_category === 'monetary_policy');
+  const stocks = currentArticles.filter(a => a.article_category === 'commodity_stocks');
+  const list = (feedTab === 'policy' ? policy : stocks).slice(0, 30);
+  const item = a => {
+    const href = /^https?:\/\//.test(a.source_url || '') ? a.source_url : '#';
+    return `<div class="item"><a href="${esc(href)}" target="_blank" rel="noopener">${esc(a.title)}</a>
+      <div class="meta">${esc(publisher(a.source_id))}${a.published ? ` · ${fmtDay(a.published)}` : ''}</div></div>`;
+  };
+  return `<div class="p-head" style="margin-bottom:.4rem"><h3 style="margin:0">News, ${esc(feedScope || countryName(active.country))}</h3>
+      <div class="seg" role="group" aria-label="Article category">
+        <button type="button" data-feed="policy" aria-pressed="${feedTab === 'policy'}">Policy ${policy.length}</button>
+        <button type="button" data-feed="stocks" aria-pressed="${feedTab === 'stocks'}">Stocks ${stocks.length}</button>
+      </div></div>
+    ${list.map(item).join('') || '<p class="dim">No articles.</p>'}`;
+}
 
-    ${d ? `
-    <table class="figures">
-      <tbody>
-        ${figRow('Pearson r (raw)', fmtR(d.pearson_r), d.pearson_r >= 0 ? 'pos' : 'neg')}
-        ${figRow('Partial r (control + trend)', fmtR(d.partial_r), d.partial_r >= 0 ? 'pos' : 'neg')}
-        ${figRow('p-value', d.p_value.toFixed(3))}
-        ${figRow(`q-value (BH-FDR, ${d.fdr_family_size || 'n/a'} tests)`, d.q_value_bh != null ? d.q_value_bh.toFixed(3) : 'n/a')}
-        ${figRow('R² (OLS)', d.r_squared.toFixed(3))}
-        ${figRow('Rate change, latest', d.rate_change_latest != null ? d.rate_change_latest.toFixed(2) + ' pp' : 'n/a')}
-        ${figRow(`${esc(sec)} ${targetLabel} change, latest`, d.target_change_latest != null ? d.target_change_latest.toFixed(2) + '%' : 'n/a', (d.target_change_latest || 0) >= 0 ? 'pos' : 'neg')}
-      </tbody>
-    </table>
-
-    <div style="margin-top:1.3rem">
-      <div class="dim" style="font-style:italic;margin-bottom:.4rem">Best-fit lag</div>
-      <div class="lag-bars">
-        ${[0, 1, 2, 3].map(t => `<div class="bar ${t === d.lag ? 'best' : ''}"><div class="fill" style="height:${t === d.lag ? 56 : 14}px"></div><small>t+${t}</small></div>`).join('')}
-      </div>
-    </div>` : ''}
-
-    <div class="interpret">${interpretHtml}</div>`;
-
-  panel.querySelectorAll('[data-basis]').forEach(b => b.addEventListener('click', () => setSpec(b.dataset.basis, target)));
-  panel.querySelectorAll('[data-target]').forEach(b => b.addEventListener('click', () => setSpec(rateBasis, b.dataset.target)));
-  panel.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
+function renderMid() {
+  const el = document.getElementById('mid');
+  if (!active) return;
+  el.innerHTML = tab === 'hike' ? renderHikeList() : tab === 'findings' ? renderFindings() : tab === 'news' ? renderNews() : renderCorrelationList();
+  el.querySelectorAll('.rank li').forEach(li => li.addEventListener('click', () => {
+    const [cc, s] = li.dataset.key.split('|');
+    const p = pairs.find(x => x.country === cc && x.sector === s) || pairs.find(x => x.country === cc);
+    if (p) select(p);
+  }));
+  el.querySelectorAll('[data-feed]').forEach(b => b.addEventListener('click', () => { feedTab = b.dataset.feed; renderMid(); }));
+  el.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
     b.closest('details').open = false;
     const qs = new URLSearchParams({
       scope: 'correlation', format: b.dataset.export, country: active.country, sector: active.sector, rate_basis: rateBasis,
@@ -728,57 +731,56 @@ function renderPanel() {
     });
     window.open(`${EXPORT_BASE}/api/export?${qs}`, '_blank');
   }));
-  renderClips();
-  renderForecast();
 }
+
+function renderAll() { renderContext(); renderTrends(); renderMid(); }
 
 async function setSpec(basis, tgt) {
   rateBasis = basis; target = tgt;
-  renderMarkers(); buildFeatured();
-  await fetchCorrelation(); renderPanel();
-  await fetchInterpretation(); renderPanel();
+  renderMarkers(); renderTrends(); renderMid();
+  await fetchCorrelation(); renderAll();
+  await fetchInterpretation(); renderMid();
 }
+document.querySelectorAll('[data-basis]').forEach(b => b.addEventListener('click', () => setSpec(b.dataset.basis, target)));
+document.querySelectorAll('[data-target]').forEach(b => b.addEventListener('click', () => setSpec(rateBasis, b.dataset.target)));
 
 ['start-date', 'end-date'].forEach(id => document.getElementById(id).addEventListener('change', async () => {
-  if (active) { await fetchCorrelation(); renderPanel(); await fetchInterpretation(); renderPanel(); }
+  if (active) { renderContext(); renderTrends(); await fetchCorrelation(); renderAll(); await fetchInterpretation(); renderMid(); }
 }));
 
-// Section index: underline the section currently in view.
-const indexLinks = [...document.querySelectorAll('.index a')];
-const spy = new IntersectionObserver(entries => {
-  entries.forEach(e => {
-    if (e.isIntersecting) indexLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === `#${e.target.id}`));
-  });
-}, { rootMargin: '-20% 0px -70% 0px' });
-['sec-map', 'sec-findings', 'sec-forecast', 'sec-news'].forEach(id => spy.observe(document.getElementById(id)));
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { map.invalidateSize(); map.fitBounds(WORLD); renderTrends(); }, 150);
+});
 
-// Onboarding guide: opens once on a first visit (?guide=off skips it, e.g. for
-// screenshots) and any time from the Guide link in the masthead.
+// Onboarding guide: opens on a first visit (?guide=off skips it, e.g. for
+// screenshots); the Guide switch in the title bar shows or hides it any time.
 const GUIDE = [
   ['What this dashboard shows',
    `<p>Monthly central-bank policy-rate changes compared with six metal and semiconductor sectors: copper, lithium, nickel, rare earths, cobalt and semiconductors.</p>
     <p>Correlations cover the 59 economies with a published policy rate. News is tagged for every economy on the map.</p>`],
-  ['The map',
+  ['Trend panels',
    `<ul>
-      <li><strong>Correlation</strong> layer: colour is the sign of r for the selected sector (rust positive, teal negative); size is news volume; grey means no rate data.</li>
-      <li><strong>Hike probability</strong> layer: darker means a higher chance of a rate rise next month.</li>
-      <li>Pick a country by clicking its marker, a producer link, or the country list. The clippings under the map hold its headline figures.</li>
+      <li><strong>Policy rate</strong>: the selected country's rate over 24 months (dashed: the year before), its 12-month change, and the next-month hike probability against the base rate.</li>
+      <li><strong>Sector</strong>: the sector index, its 12-month change, and the partial correlation with its q-value. Switch nominal or real rates, and equity or commodity prices, at the top right of each panel.</li>
     </ul>`],
-  ['Findings',
+  ['Map and views',
    `<ul>
-      <li><strong>Pearson r</strong> is the raw link between rate changes and the sector; <strong>partial r</strong> holds the auto-selected macro control and a trend constant.</li>
-      <li><strong>p</strong> tests one result; <strong>q</strong> corrects for the hundreds of results tested, so a result is only <em>FDR-robust</em> when q is below 0.05.</li>
-      <li>Switch between nominal and real rates, and between equity valuation and commodity price. The bars show the best-fitting lag.</li>
+      <li><strong>Correlation</strong>: the 10 strongest links; on the map, rust is positive r, teal negative, size is news volume.</li>
+      <li><strong>Hike probability</strong>: the 10 most likely hikes and what drives the forecast; darker markers mean a higher chance.</li>
+      <li>Click a row or a marker to select a country.</li>
     </ul>`],
-  ['Forecast and news',
+  ['Findings and news',
    `<ul>
-      <li><strong>Next-month rate hike</strong>: a random-forest probability, the base rate it compares against, and what drives it. Its out-of-sample ROC-AUC is shown (0.5 is chance).</li>
-      <li><strong>News</strong>: monetary-policy and commodity-stock articles for the selected country. <em>LLM</em> marks articles refined by Gemini.</li>
+      <li><strong>Findings</strong>: r, partial r, p and q (corrected for the hundreds of tests run; a result is FDR-robust when q is below 0.05), R², best lag and a written interpretation.</li>
+      <li><strong>News</strong>: monetary-policy and commodity-stock articles for the selected country.</li>
       <li>Correlation is not causation: read these as leads to investigate.</li>
     </ul>`],
 ];
 let guideStep = 0;
 const guideDialog = document.getElementById('guide');
+const guideSwitch = document.getElementById('guide-switch');
 function renderGuide() {
   const [title, body] = GUIDE[guideStep];
   document.getElementById('guide-title').textContent = title;
@@ -787,8 +789,8 @@ function renderGuide() {
   document.getElementById('guide-back').disabled = guideStep === 0;
   document.getElementById('guide-next').textContent = guideStep === GUIDE.length - 1 ? 'Done' : 'Next';
 }
-function openGuide() { guideStep = 0; renderGuide(); if (!guideDialog.open) guideDialog.showModal(); }
-document.getElementById('guide-open').addEventListener('click', openGuide);
+function openGuide() { guideStep = 0; renderGuide(); if (!guideDialog.open) guideDialog.showModal(); guideSwitch.checked = true; }
+guideSwitch.addEventListener('change', () => (guideSwitch.checked ? openGuide() : guideDialog.close()));
 document.getElementById('guide-close').addEventListener('click', () => guideDialog.close());
 guideDialog.addEventListener('click', e => { if (e.target === guideDialog) guideDialog.close(); });  // backdrop click
 document.getElementById('guide-back').addEventListener('click', () => { guideStep = Math.max(0, guideStep - 1); renderGuide(); });
@@ -796,6 +798,7 @@ document.getElementById('guide-next').addEventListener('click', () => {
   if (guideStep < GUIDE.length - 1) { guideStep++; renderGuide(); } else guideDialog.close();
 });
 guideDialog.addEventListener('close', () => {
+  guideSwitch.checked = false;
   try { localStorage.setItem('mpcc-guide-seen', '1'); } catch (e) { /* storage blocked: guide reappears next visit */ }
 });
 // Close the export menu on an outside click.
@@ -804,6 +807,7 @@ let guideSeen = false;
 try { guideSeen = localStorage.getItem('mpcc-guide-seen') === '1'; } catch (e) { guideSeen = false; }
 if (!guideSeen && params.get('guide') !== 'off') openGuide();
 
+setTab(tab);
 init();
 </script>
 </body>
