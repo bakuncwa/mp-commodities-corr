@@ -412,7 +412,7 @@ Screenshots of [mp-commodities-corr.web.app](https://mp-commodities-corr.web.app
 
 ![Findings](images/03-correlation-panel.png)
 
-**News.** A separate section below the location row: monetary-policy and commodity-stock articles for the selected country (worldwide when none are tagged), each showing only the publisher and publication date under the title.
+**News.** A separate section below the location row: monetary-policy articles for the selected country and commodity-stock articles for the selected country and sector (each tab falls back to worldwide when none are tagged), each showing only the publisher and publication date under the title.
 
 ![News section](images/05-news-feed.png)
 
