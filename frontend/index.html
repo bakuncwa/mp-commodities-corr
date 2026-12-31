@@ -672,7 +672,7 @@ function renderHikeList() {
       : `<span class="num">${(f.p / Math.max(base, 1e-9)).toFixed(1)}×</span>${tri(f.p - base)}`;
     return rankRow(p ? `${p.country}|${p.sector}` : cc, probColor(f.p), esc(label), pct(f.p), right, active && active.country === cc);
   }).join('')}</ul>
-  <div class="drivers"><div class="dim" style="margin-bottom:.3rem">Drivers, out-of-sample ROC-AUC ${forecast.cv_roc_auc != null ? forecast.cv_roc_auc.toFixed(2) : 'n/a'}</div>
+  <div class="drivers">
     ${(forecast.drivers || []).map(x => `<div class="driver-row"><span>${esc(INDICATOR_LABEL[x.indicator] || x.indicator)}</span><div class="driver-bar" style="width:${Math.max(4, 100 * x.importance / maxImp)}%"></div></div>`).join('')}
   </div>`;
 }
